@@ -187,7 +187,7 @@ export function FeedbackSheet({ visible, onClose }: SheetProps) {
 }
 
 const HELP_ITEMS = [
-  { title: "Adding a book", body: "Tap Add Book, search by title, and select a match — or enter details manually." },
+  { title: "Adding a book", body: "Tap the + button, search by title, and select a match — or enter details manually." },
   { title: "Tracking what you own", body: "Set a book's ownership to Have It, Lent Out, Given Away, or No Longer Have It from its detail page." },
   { title: "Your reading digest", body: "The Digest tab shows what you've finished, what's in progress, and a month-by-month view." },
 ];

@@ -21,7 +21,7 @@ export function DigestScreen() {
 
   return (
     <Screen>
-      <AppHeader showAdd />
+      <AppHeader />
       {isLoading ? (
         <LoadingView />
       ) : (

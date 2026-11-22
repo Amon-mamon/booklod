@@ -27,6 +27,7 @@ export const FORMATS: Record<BookFormat, { icon: LucideIcon; label: string }> = 
 
 export const READING_FILTERS = ["All", "To Read", "Reading", "Done Reading"] as const;
 export const OWNERSHIP_FILTERS = ["All", "Have It", "Lent Out", "Given Away", "No Longer Have It"] as const;
+export const FORMAT_FILTERS = ["All", "Physical", "E-book", "Kindle"] as const;
 
 /** Overall "vibe" color for a book — drives the cover badge tint. */
 export function statusColor(book: Pick<BookRecord, "readingStatus" | "format" | "ownershipStatus">) {
@@ -48,7 +49,7 @@ export function cardStatusText(book: BookRecord): string {
   return "To Read";
 }
 
-export function filterBooks(books: BookRecord[], query: string, readingFilter: string, ownershipFilter: string) {
+export function filterBooks(books: BookRecord[], query: string, readingFilter: string, ownershipFilter: string, formatFilter = "All") {
   const q = query.trim().toLowerCase();
   return books.filter((b) => {
     const matchesQuery = !q || b.title.toLowerCase().includes(q) || (b.author || "").toLowerCase().includes(q);
@@ -56,6 +57,7 @@ export function filterBooks(books: BookRecord[], query: string, readingFilter: s
       ownershipFilter === "All" ||
       (b.format === "Physical" && !!b.ownershipStatus && OWNERSHIP[b.ownershipStatus]?.label === ownershipFilter);
     const matchesReading = readingFilter === "All" || READING[b.readingStatus || "toread"]?.label === readingFilter;
-    return matchesQuery && matchesOwnership && matchesReading;
+    const matchesFormat = formatFilter === "All" || (b.format || "Physical") === formatFilter;
+    return matchesQuery && matchesOwnership && matchesReading && matchesFormat;
   });
 }

@@ -3,7 +3,7 @@
 // renders the shared header, banners and tab bar around the current page.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Plus, BarChart2, Library as LibraryIcon, Loader2, User as UserIcon } from "lucide-react";
+import { Plus, BarChart2, Bell, Library as LibraryIcon, Loader2, User as UserIcon } from "lucide-react";
 import { C } from "../../app/components/theme";
 import { ConfirmModal } from "../../app/components/ui/ConfirmModal";
 import { LogoMark } from "../../app/components/ui/LogoMark";
@@ -246,7 +246,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const tab = pathname.startsWith("/app/digest") ? "digest" : pathname.startsWith("/app/profile") ? "profile" : pathname === "/app/library" ? "library" : null;
+  const tab = pathname.startsWith("/app/digest")
+    ? "digest"
+    : pathname.startsWith("/app/notifications")
+      ? "notifications"
+      : pathname.startsWith("/app/profile")
+        ? "profile"
+        : pathname === "/app/library"
+          ? "library"
+          : null;
 
   return (
     <AppContext.Provider
@@ -265,7 +273,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       }}
     >
       <div style={{ background: C.cream, fontFamily: "'Poppins', sans-serif" }} className="w-full min-h-full px-4 pt-5">
-        <div className="max-w-xl mx-auto flex items-center justify-between mb-5">
+        <div className="max-w-xl mx-auto flex items-center mb-5">
           <button onClick={() => router.push("/app/library")} className="flex items-center gap-2.5">
             <LogoMark size={30} />
             <h1 className="text-lg font-bold leading-none" style={{ color: C.navy }}>
@@ -273,15 +281,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span style={{ color: C.orange }}>od</span>
             </h1>
           </button>
-          {(tab === "library" || tab === "digest") && (
-            <button
-              onClick={() => router.push("/app/library/new")}
-              className="flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold text-white shadow-sm"
-              style={{ background: C.orange }}
-            >
-              <Plus size={16} /> Add Book
-            </button>
-          )}
         </div>
 
         {settings?.announcement_enabled && settings.announcement_text && (
@@ -299,13 +298,25 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {/* Tab bar on the top-level pages; book detail and forms have their own back buttons. */}
         {tab && (
-          <div className="fixed bottom-0 left-0 right-0 bg-white border-t flex justify-center gap-1 py-2" style={{ borderColor: C.tan }}>
-            <div className="max-w-xl w-full flex gap-2 px-4">
+          <nav aria-label="Main" className="fixed bottom-0 left-0 right-0 bg-white border-t flex justify-center gap-1 py-2" style={{ borderColor: C.tan }}>
+            <div className="max-w-xl w-full flex items-center gap-2 px-4">
               <TabButton active={tab === "library"} icon={LibraryIcon} label="Library" onClick={() => router.push("/app/library")} />
               <TabButton active={tab === "digest"} icon={BarChart2} label="Digest" onClick={() => router.push("/app/digest")} />
+              <div className="flex-1 flex justify-center">
+                <button
+                  onClick={() => router.push("/app/library/new")}
+                  aria-label="Add book"
+                  title="Add book"
+                  className="-mt-8 w-14 h-14 rounded-full flex items-center justify-center text-white shadow-lg border-4 transition active:scale-95"
+                  style={{ background: C.orange, borderColor: C.cream }}
+                >
+                  <Plus size={26} />
+                </button>
+              </div>
+              <TabButton active={tab === "notifications"} icon={Bell} label="Notifications" onClick={() => router.push("/app/notifications")} />
               <TabButton active={tab === "profile"} icon={UserIcon} label="Profile" onClick={() => router.push("/app/profile")} />
             </div>
-          </div>
+          </nav>
         )}
         <div className="h-16" />
 
@@ -339,7 +350,8 @@ function TabButton({
   return (
     <button
       onClick={onClick}
-      className="flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl transition"
+      aria-current={active ? "page" : undefined}
+      className="flex-1 min-w-0 flex flex-col items-center gap-0.5 py-1.5 rounded-xl transition"
       style={{ color: active ? C.orange : "#9A958D" }}
     >
       <Icon size={19} />

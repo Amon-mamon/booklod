@@ -10,6 +10,10 @@ const supabaseOrigin = (() => {
     return "";
   }
 })();
+// Without it the CSP silently blocks Supabase in production, so fail the build instead.
+if (!isDev && !supabaseOrigin) {
+  throw new Error("NEXT_PUBLIC_SUPABASE_URL is missing or invalid; set it before building.");
+}
 const supabaseWs = supabaseOrigin.replace(/^https:/, "wss:");
 
 // Open Library covers redirect to archive.org; Google sign-in avatars come
@@ -41,6 +45,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Dev only: let phones on the home Wi-Fi load the dev server's scripts.
+  allowedDevOrigins: ["192.168.*.*"],
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },

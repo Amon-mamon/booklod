@@ -2,9 +2,8 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { ArrowLeft, Plus } from "lucide-react-native";
+import { ArrowLeft } from "lucide-react-native";
 import { AppText } from "@/components/ui/AppText";
-import { Button } from "@/components/ui/Button";
 import { Wordmark } from "@/components/ui/LogoMark";
 import { C } from "@/theme";
 
@@ -14,14 +13,11 @@ export function Screen({ children }: { children: ReactNode }) {
   return <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>{children}</View>;
 }
 
-/** App header used on the tab screens: wordmark + optional "Add Book". */
-export function AppHeader({ showAdd }: { showAdd?: boolean }) {
+/** App header used on the tab screens. Adding a book is the tab bar's center button. */
+export function AppHeader() {
   return (
     <View style={styles.header}>
       <Wordmark />
-      {showAdd ? (
-        <Button label="Add Book" pill small icon={<Plus size={16} color="white" />} onPress={() => router.push("/books/new")} />
-      ) : null}
     </View>
   );
 }
