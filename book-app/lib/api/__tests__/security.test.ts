@@ -9,7 +9,8 @@ import {
 } from "../admin-validation";
 import { ApiError, readJson } from "../http";
 import { RATE_LIMITS, rateLimit, resetRateLimits } from "../rate-limit";
-import { generateBookId, parseBook, parseProfilePatch } from "../validation";
+import { isValidWebhookAuth } from "../services/billing";
+import { generateBookId, parseBook, parseProfilePatch, parseRevenueCatWebhook } from "../validation";
 
 function chunkedRequest(chunks: Uint8Array[]): Request {
   const body = new ReadableStream<Uint8Array>({
@@ -76,10 +77,59 @@ describe("rateLimit", () => {
 });
 
 describe("plan cannot be smuggled through the profile", () => {
-  it("accepts only a plan id; the database decides whether it is allowed", () => {
-    expect(parseProfilePatch({ plan: "plus" })).toEqual({ plan: "plus" });
-    expect(() => parseProfilePatch({ plan: "plus'; drop table" })).toThrow(/plan/);
-    expect(() => parseProfilePatch({ plan: 1 })).toThrow(/plan/);
+  it("rejects any plan field; plans are server-owned", () => {
+    for (const plan of ["premium", "free", "plus'; drop table", 1, null]) {
+      expect(() => parseProfilePatch({ plan })).toThrow(/plan/);
+      expect(() => parseProfilePatch({ plan, name: "Ana" })).toThrow(ApiError);
+    }
+  });
+});
+
+describe("RevenueCat webhook auth", () => {
+  const secret = "Bearer s3cret-webhook-value";
+  it("accepts only the exact header value, in constant time", () => {
+    expect(isValidWebhookAuth(secret, secret)).toBe(true);
+    expect(isValidWebhookAuth(null, secret)).toBe(false);
+    expect(isValidWebhookAuth("", secret)).toBe(false);
+    expect(isValidWebhookAuth("Bearer wrong", secret)).toBe(false);
+    expect(isValidWebhookAuth(secret.toUpperCase(), secret)).toBe(false);
+    expect(isValidWebhookAuth(`${secret}x`, secret)).toBe(false);
+    // An unset secret never matches, not even an empty header.
+    expect(isValidWebhookAuth("", "")).toBe(false);
+  });
+});
+
+describe("RevenueCat webhook parsing", () => {
+  const uuid = "0f8fad5b-d9cb-469f-a165-70867728950e";
+  it("accepts only UUID app_user_ids, lower-cased", () => {
+    expect(parseRevenueCatWebhook({ event: { type: "renewal", app_user_id: uuid.toUpperCase() } })).toMatchObject({
+      type: "RENEWAL",
+      appUserId: uuid,
+    });
+    for (const id of ["$RCAnonymousID:123", `${uuid}x`, "' or 1=1 --", 7, null, undefined]) {
+      expect(parseRevenueCatWebhook({ event: { type: "RENEWAL", app_user_id: id } }).appUserId).toBeNull();
+    }
+  });
+
+  it("drops invalid ids and caps transfer lists", () => {
+    const event = parseRevenueCatWebhook({
+      event: {
+        type: "TRANSFER",
+        transferred_from: [uuid, "not-a-uuid"],
+        transferred_to: Array.from({ length: 50 }, () => uuid),
+        transaction_id: "bad id with spaces",
+        product_id: "bookload_slots_15",
+      },
+    });
+    expect(event.transferUserIds).toEqual([uuid]);
+    expect(event.transactionId).toBeNull();
+    expect(event.productId).toBe("bookload_slots_15");
+  });
+
+  it("rejects bodies without an event object", () => {
+    expect(() => parseRevenueCatWebhook({})).toThrow(ApiError);
+    expect(() => parseRevenueCatWebhook({ event: [] })).toThrow(ApiError);
+    expect(() => parseRevenueCatWebhook({ event: { type: "<script>" } })).toThrow(/type/);
   });
 });
 
@@ -112,6 +162,20 @@ describe("admin validation", () => {
     expect(() => parsePlanInput({ billingInterval: "week" }, "update")).toThrow(/billingInterval/);
   });
 
+  it("validates slot packs and store product ids", () => {
+    expect(parsePlanInput({ slots: 15, storeProductId: "bookload_slots_15" }, "update")).toEqual({
+      slots: 15,
+      store_product_id: "bookload_slots_15",
+    });
+    expect(parsePlanInput({ slots: null, storeProductId: "" }, "update")).toEqual({ slots: null, store_product_id: null });
+    expect(() => parsePlanInput({ slots: 0 }, "update")).toThrow(/slots/);
+    expect(() => parsePlanInput({ slots: 1001 }, "update")).toThrow(/slots/);
+    expect(() => parsePlanInput({ slots: 15, kind: "plan" }, "update")).toThrow(/add-ons/);
+    expect(() => parsePlanInput({ storeProductId: "Bookload Slots!" }, "update")).toThrow(/storeProductId/);
+    expect(() => parsePlanInput({ selfService: true }, "update")).toThrow(/selfService/);
+    expect(parsePlanInput({ selfService: false }, "update")).toEqual({ self_service: false });
+  });
+
   it("requires id and name to create a plan", () => {
     expect(() => parsePlanInput({ name: "X" }, "create")).toThrow(/id/);
     expect(() => parsePlanInput({ id: "gold" }, "create")).toThrow(/name/);
@@ -125,9 +189,9 @@ describe("admin validation", () => {
 
   it("parses subscription edits", () => {
     const patch = parseAdminUserPatch({
-      subscription: { planId: "plus", status: "active", currentPeriodEnd: "2027-11-07", note: "comp" },
+      subscription: { planId: "premium", status: "active", currentPeriodEnd: "2027-11-07", note: "comp" },
     });
-    expect(patch.subscription).toMatchObject({ planId: "plus", status: "active", note: "comp" });
+    expect(patch.subscription).toMatchObject({ planId: "premium", status: "active", note: "comp" });
     expect(patch.subscription?.currentPeriodEnd).toMatch(/^2027-11-07T/);
     expect(parseAdminUserPatch({ subscription: { currentPeriodEnd: null } }).subscription).toEqual({ currentPeriodEnd: null });
     expect(() => parseAdminUserPatch({ subscription: { status: "free" } })).toThrow(/status/);

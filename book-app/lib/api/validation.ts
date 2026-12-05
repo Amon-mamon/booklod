@@ -1,4 +1,4 @@
-import type { BookRecord, BooklodProfile } from "../../features/shared/types";
+import type { BookRecord, BookloadProfile } from "../../features/shared/types";
 import { ApiError } from "./http";
 
 const FORMATS = ["Physical", "E-book", "Kindle"] as const;
@@ -162,13 +162,20 @@ export function parseBook(input: unknown, id: string, createdAt?: number): BookR
   return book;
 }
 
-export type ProfilePatch = Partial<Pick<BooklodProfile, "name" | "photoUrl" | "plan">> & {
-  notifications?: Partial<BooklodProfile["notifications"]>;
+export type ProfilePatch = Partial<Pick<BookloadProfile, "name" | "photoUrl">> & {
+  notifications?: Partial<BookloadProfile["notifications"]>;
 };
 
-/** Only user-editable profile fields are accepted. Share state uses /share. */
+/**
+ * Only user-editable profile fields are accepted. Share state uses /share.
+ * The plan is server-owned (store purchases via /billing/sync), so a "plan"
+ * field is rejected outright instead of being silently ignored.
+ */
 export function parseProfilePatch(input: unknown): ProfilePatch {
   if (!isRecord(input)) bad("Request body must be a JSON object.");
+  if (input.plan !== undefined) {
+    bad("\"plan\" can't be changed here. Plans are purchased in the Bookload app.");
+  }
   const patch: ProfilePatch = {};
 
   const name = optionalString(input, "name", 100);
@@ -176,12 +183,6 @@ export function parseProfilePatch(input: unknown): ProfilePatch {
 
   const photoUrl = optionalImage(input, "photoUrl");
   if (photoUrl !== undefined) patch.photoUrl = photoUrl;
-
-  const plan = optionalString(input, "plan", 40);
-  if (plan !== undefined) {
-    if (!PLAN_ID_PATTERN.test(plan)) bad("\"plan\" is not a valid plan id.");
-    patch.plan = plan;
-  }
 
   if (input.notifications !== undefined) {
     if (!isRecord(input.notifications)) bad("\"notifications\" must be an object.");
@@ -196,7 +197,7 @@ export function parseProfilePatch(input: unknown): ProfilePatch {
   }
 
   if (Object.keys(patch).length === 0) {
-    bad("Nothing to update. Allowed fields: name, photoUrl, plan, notifications.");
+    bad("Nothing to update. Allowed fields: name, photoUrl, notifications.");
   }
   return patch;
 }
@@ -229,3 +230,65 @@ export function parseYear(value: string | null): number {
 }
 
 export const SHARE_CODE_PATTERN = /^[A-Fa-f0-9]{32}$/;
+
+// ---------------------------------------------------------------------------
+// RevenueCat webhook. The payload is only a trigger: entitlements are always
+// re-read from the RevenueCat REST API, so only ids are taken from it.
+// ---------------------------------------------------------------------------
+export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const STORE_TRANSACTION_ID_PATTERN = /^[A-Za-z0-9._:-]{1,200}$/;
+const STORE_PRODUCT_ID_PATTERN = /^[A-Za-z0-9._:-]{1,200}$/;
+const MAX_TRANSFER_IDS = 10;
+const MAX_ALIASES = 20;
+
+export interface RevenueCatWebhookEvent {
+  type: string;
+  /**
+   * Lower-cased Supabase user id: app_user_id, else original_app_user_id,
+   * else the first UUID in aliases (e.g. an event attributed to an anonymous
+   * RevenueCat id before logIn). null when none is a UUID.
+   */
+  appUserId: string | null;
+  productId: string | null;
+  transactionId: string | null;
+  /** TRANSFER events: UUID user ids on both sides (others dropped). */
+  transferUserIds: string[];
+}
+
+function uuidOrNull(value: unknown): string | null {
+  return typeof value === "string" && UUID_PATTERN.test(value) ? value.toLowerCase() : null;
+}
+
+function matchOrNull(value: unknown, pattern: RegExp): string | null {
+  return typeof value === "string" && pattern.test(value) ? value : null;
+}
+
+export function parseRevenueCatWebhook(input: unknown): RevenueCatWebhookEvent {
+  if (!isRecord(input) || !isRecord(input.event)) bad("Expected a RevenueCat webhook body with an \"event\" object.");
+  const event = input.event;
+  const type = typeof event.type === "string" ? event.type.slice(0, 64).toUpperCase() : "";
+  if (!/^[A-Z_]{1,64}$/.test(type)) bad("\"event.type\" is missing or invalid.");
+
+  const transferUserIds: string[] = [];
+  if (type === "TRANSFER") {
+    for (const key of ["transferred_from", "transferred_to"] as const) {
+      const list = event[key];
+      if (!Array.isArray(list)) continue;
+      for (const id of list.slice(0, MAX_TRANSFER_IDS)) {
+        const uuid = uuidOrNull(id);
+        if (uuid && !transferUserIds.includes(uuid)) transferUserIds.push(uuid);
+      }
+    }
+  }
+
+  return {
+    type,
+    appUserId:
+      uuidOrNull(event.app_user_id) ??
+      uuidOrNull(event.original_app_user_id) ??
+      (Array.isArray(event.aliases) ? event.aliases.slice(0, MAX_ALIASES).map(uuidOrNull).find(Boolean) ?? null : null),
+    productId: matchOrNull(event.product_id, STORE_PRODUCT_ID_PATTERN),
+    transactionId: matchOrNull(event.transaction_id, STORE_TRANSACTION_ID_PATTERN),
+    transferUserIds,
+  };
+}

@@ -1,6 +1,6 @@
 import { createServiceClient, requireUser, requireUserForWrite } from "../../../../lib/api/auth";
 import { ApiError, handler, json, options, readJson } from "../../../../lib/api/http";
-import { loadLibrary, saveLibrary } from "../../../../lib/api/services/library";
+import { loadLibrary, replaceLibrary } from "../../../../lib/api/services/library";
 import { parseLibraryReplace } from "../../../../lib/api/validation";
 
 export const OPTIONS = options;
@@ -18,7 +18,7 @@ export const GET = handler(async (request: Request) => {
 export const PUT = handler(async (request: Request) => {
   const { user } = await requireUserForWrite(request);
   const { books, expectedRevision } = parseLibraryReplace(await readJson(request, LIBRARY_BODY_BYTES));
-  const revision = await saveLibrary(createServiceClient(), user.id, books, expectedRevision);
+  const revision = await replaceLibrary(createServiceClient(), user.id, books, expectedRevision);
   if (revision === null) {
     throw new ApiError("conflict", "The library changed since you loaded it. Reload and try again.");
   }

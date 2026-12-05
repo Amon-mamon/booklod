@@ -1,13 +1,6 @@
 import { getSupabaseClient } from "../../../lib/supabase/client";
-import { apiFetch } from "../../shared/api-client";
-import type { BooklodProfile } from "../../shared/types";
-
-export interface EffectivePlan {
-  id: string;
-  name: string;
-  canShare: boolean;
-  bookLimit: number | null;
-}
+import { apiFetch, publicApiFetch } from "../../shared/api-client";
+import type { BookloadProfile } from "../../shared/types";
 
 export interface PublicPlan {
   id: string;
@@ -22,6 +15,10 @@ export interface PublicPlan {
   sortOrder: number;
   features: string[];
   kind: "plan" | "addon";
+  /** Permanent slots an add-on adds (slots_15 / slots_50). */
+  slots: number | null;
+  /** App Store / Google Play product id. */
+  storeProductId: string | null;
 }
 
 export interface AppSettings {
@@ -31,100 +28,64 @@ export interface AppSettings {
   pricing_footnote: string;
 }
 
-const FALLBACK_PLAN: EffectivePlan = { id: "starter", name: "Starter", canShare: false, bookLimit: null };
+/** Fields the user may change. Plan fields are server-owned and never sent. */
+export interface ProfilePatch {
+  name?: string;
+  photoUrl?: string;
+  notifications?: Partial<BookloadProfile["notifications"]>;
+}
 
-export async function loadProfile(userId: string): Promise<BooklodProfile | null> {
-  const { data, error } = await getSupabaseClient()
-    .from("profiles")
-    .select("data")
-    .eq("id", userId)
-    .maybeSingle();
-
-  if (error) throw error;
-  return (data?.data as BooklodProfile | undefined) || null;
+export interface MeResponse {
+  profile: BookloadProfile;
+  isAdmin: boolean;
 }
 
 /**
- * The plan is server-owned (public.subscriptions). Plan fields are stripped
- * before saving; the database ignores profiles.data.plan anyway.
+ * The profile comes from the API so it carries the server-computed plan
+ * fields (bookLimit, readOnly, accessEndsAt, ...). The server creates the
+ * default profile on first call.
  */
-export async function saveProfile(userId: string, profile: BooklodProfile): Promise<void> {
-  const { plan: _plan, planName: _planName, canShare: _canShare, shareEnabled: _se, shareCode: _sc, ...fields } = profile;
-  void _plan;
-  void _planName;
-  void _canShare;
-  void _se;
-  void _sc;
-  // Share state is owned by publish_my_shelf / set_my_plan / admin changes, so
-  // keep whatever the database has instead of this tab's possibly stale copy.
-  const supabase = getSupabaseClient();
-  const { data: current, error: readError } = await supabase.from("profiles").select("data").eq("id", userId).maybeSingle();
-  if (readError) throw readError;
-  const stored = (current?.data || {}) as Partial<BooklodProfile>;
-  const data = {
-    ...fields,
-    shareEnabled: stored.shareEnabled ?? false,
-    shareCode: stored.shareCode ?? "",
-  };
-  const { error } = await supabase.from("profiles").upsert({ id: userId, data }, { onConflict: "id" });
-
-  if (error) throw error;
+export async function loadMe(): Promise<MeResponse> {
+  const res = await apiFetch<{ profile: BookloadProfile; isAdmin?: boolean }>("/api/v1/me");
+  return { profile: res.profile, isAdmin: res.isAdmin === true };
 }
 
-function toEffectivePlan(data: unknown): EffectivePlan {
-  if (!data || typeof data !== "object") return FALLBACK_PLAN;
-  const raw = data as Record<string, unknown>;
-  return {
-    id: typeof raw.id === "string" ? raw.id : FALLBACK_PLAN.id,
-    name: typeof raw.name === "string" ? raw.name : FALLBACK_PLAN.name,
-    canShare: raw.canShare === true,
-    bookLimit: typeof raw.bookLimit === "number" ? raw.bookLimit : null,
-  };
-}
-
-export async function loadMyPlan(): Promise<EffectivePlan> {
-  const { data, error } = await getSupabaseClient().rpc("my_plan");
-  if (error) throw error;
-  return toEffectivePlan(data);
-}
-
-/** Demo self-upgrade/downgrade. The database only allows self-service plans. */
-export async function setMyPlan(planId: string): Promise<EffectivePlan> {
-  const { data, error } = await getSupabaseClient().rpc("set_my_plan", { p_plan_id: planId });
-  if (error) throw error;
-  return toEffectivePlan(data);
-}
-
-export async function checkIsAdmin(): Promise<boolean> {
-  const { data, error } = await getSupabaseClient().rpc("is_admin");
-  return !error && data === true;
-}
-
-export function applyPlan(profile: BooklodProfile, plan: EffectivePlan): BooklodProfile {
-  return { ...profile, plan: plan.id, planName: plan.name, canShare: plan.canShare };
+export async function updateMyProfile(patch: ProfilePatch): Promise<BookloadProfile> {
+  const body: ProfilePatch = {};
+  if (patch.name !== undefined) body.name = patch.name;
+  if (patch.photoUrl !== undefined) body.photoUrl = patch.photoUrl;
+  if (patch.notifications !== undefined) body.notifications = patch.notifications;
+  const res = await apiFetch<{ profile: BookloadProfile }>("/api/v1/me", {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+  return res.profile;
 }
 
 export async function loadPlans(): Promise<PublicPlan[]> {
-  const { data, error } = await getSupabaseClient()
-    .from("plans")
-    .select("id, name, description, price_cents, currency, billing_interval, book_limit, can_share, self_service, sort_order, features, kind")
-    .eq("is_active", true)
-    .order("sort_order", { ascending: true });
-  if (error) throw error;
-  return (data || []).map((row) => ({
-    id: row.id,
-    name: row.name,
-    description: row.description,
-    priceCents: row.price_cents,
-    currency: row.currency,
-    billingInterval: row.billing_interval,
-    bookLimit: row.book_limit,
-    canShare: row.can_share,
-    selfService: row.self_service,
-    sortOrder: row.sort_order,
-    features: Array.isArray(row.features) ? row.features : [],
-    kind: row.kind,
-  }));
+  const res = await publicApiFetch<{ plans?: unknown }>("/api/v1/plans");
+  const rows = Array.isArray(res?.plans) ? (res.plans as Record<string, unknown>[]) : [];
+  return rows.map(toPublicPlan);
+}
+
+function toPublicPlan(row: Record<string, unknown>): PublicPlan {
+  const interval = row.billingInterval;
+  return {
+    id: String(row.id ?? ""),
+    name: String(row.name ?? ""),
+    description: String(row.description ?? ""),
+    priceCents: Number(row.priceCents ?? 0),
+    currency: String(row.currency ?? "PHP"),
+    billingInterval: interval === "month" || interval === "year" ? interval : "one_time",
+    bookLimit: typeof row.bookLimit === "number" ? row.bookLimit : null,
+    canShare: row.canShare === true,
+    selfService: row.selfService === true,
+    sortOrder: Number(row.sortOrder ?? 0),
+    features: Array.isArray(row.features) ? row.features.filter((f): f is string => typeof f === "string") : [],
+    kind: row.kind === "addon" ? "addon" : "plan",
+    slots: typeof row.slots === "number" ? row.slots : null,
+    storeProductId: typeof row.storeProductId === "string" ? row.storeProductId : null,
+  };
 }
 
 export async function loadSettings(): Promise<AppSettings> {
@@ -162,18 +123,18 @@ export function intervalLabel(interval: PublicPlan["billingInterval"]): string {
 }
 
 // ---------------------------------------------------------------------------
-// Share Your Shelf (Plus feature). The database checks the plan and builds
-// the snapshot itself, so only titles/authors/status are ever published.
+// Share Your Shelf. The database checks the plan (canShare) and builds the
+// snapshot itself, so only titles/authors/status are ever published.
 // ---------------------------------------------------------------------------
-export async function publishMyShelf(): Promise<string> {
-  const { data, error } = await getSupabaseClient().rpc("publish_my_shelf");
-  if (error) throw error;
-  return String(data);
+/** Turns sharing on, or refreshes the published snapshot. Returns the updated profile. */
+export async function publishMyShelf(): Promise<BookloadProfile> {
+  const res = await apiFetch<{ profile: BookloadProfile }>("/api/v1/share", { method: "POST" });
+  return res.profile;
 }
 
-export async function unpublishMyShelf(): Promise<void> {
-  const { error } = await getSupabaseClient().rpc("unpublish_my_shelf");
-  if (error) throw error;
+export async function unpublishMyShelf(): Promise<BookloadProfile> {
+  const res = await apiFetch<{ profile: BookloadProfile }>("/api/v1/share", { method: "DELETE" });
+  return res.profile;
 }
 
 export async function loadSharedShelf(code: string): Promise<unknown> {
@@ -188,7 +149,7 @@ export async function loadSharedShelf(code: string): Promise<unknown> {
 /**
  * Permanently removes the account. Goes through the API so the server can
  * also delete the Supabase auth user (needs SUPABASE_SERVICE_ROLE_KEY).
- * This does not affect the user's underlying Google/Apple account.
+ * This does not cancel an App Store / Google Play subscription.
  */
 export async function deleteAccount(): Promise<void> {
   await apiFetch("/api/v1/me", { method: "DELETE" });

@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { BookRecord } from "../../../features/shared/types";
-import { ApiError, fromDatabaseError } from "../http";
+import { ApiError, bookLimitError, fromDatabaseError, readOnlyError } from "../http";
 import { MAX_BOOKS } from "../validation";
+import { getPlanForUser, type EffectivePlan } from "./profile";
 
 export interface LibrarySnapshot {
   books: BookRecord[];
@@ -46,6 +47,35 @@ export async function saveLibrary(
 const MAX_ATTEMPTS = 3;
 
 /**
+ * Friendly pre-check of Read-Only Mode and the plan's book limit, so the API
+ * can answer read_only / book_limit_reached before writing. The database
+ * (save_library_snapshot) enforces the same rules again; null = unknown plan,
+ * leave it to the database.
+ */
+export function assertCanWrite(plan: EffectivePlan | null, oldCount: number, newCount: number) {
+  if (!plan) return;
+  if (plan.readOnly) throw readOnlyError();
+  // Over the limit (e.g. after a refund) only growth is blocked; edits and deletes still work.
+  if (newCount > plan.bookLimit && newCount > oldCount) throw bookLimitError(plan.bookLimit);
+}
+
+/** Full-library replace (PUT /library) with the same checks as mutateLibrary. */
+export async function replaceLibrary(
+  supabase: SupabaseClient,
+  userId: string,
+  books: BookRecord[],
+  expectedRevision: number,
+): Promise<number | null> {
+  const plan = await getPlanForUser(supabase, userId);
+  if (plan?.readOnly) throw readOnlyError();
+  if (plan && books.length > plan.bookLimit) {
+    const current = await loadLibrary(supabase, userId);
+    assertCanWrite(plan, current.books.length, books.length);
+  }
+  return saveLibrary(supabase, userId, books, expectedRevision);
+}
+
+/**
  * Applies a single-book operation to the latest library snapshot. Because the
  * operation is re-applied to freshly loaded data on a revision conflict, other
  * sessions' edits to *other* books are never lost.
@@ -55,9 +85,12 @@ export async function mutateLibrary(
   userId: string,
   operation: (books: BookRecord[]) => BookRecord[],
 ): Promise<LibrarySnapshot> {
+  const plan = await getPlanForUser(supabase, userId);
+  if (plan?.readOnly) throw readOnlyError();
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     const current = await loadLibrary(supabase, userId);
     const next = operation(current.books);
+    assertCanWrite(plan, current.books.length, next.length);
     const revision = await saveLibrary(supabase, userId, next, current.revision);
     if (revision !== null) return { books: next, revision };
   }

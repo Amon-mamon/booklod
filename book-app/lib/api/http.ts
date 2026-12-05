@@ -4,6 +4,8 @@ export type ApiErrorCode =
   | "bad_request"
   | "unauthorized"
   | "forbidden"
+  | "read_only"
+  | "book_limit_reached"
   | "not_found"
   | "conflict"
   | "payload_too_large"
@@ -16,6 +18,8 @@ const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
   bad_request: 400,
   unauthorized: 401,
   forbidden: 403,
+  read_only: 403,
+  book_limit_reached: 403,
   not_found: 404,
   conflict: 409,
   payload_too_large: 413,
@@ -121,8 +125,31 @@ export async function readJson(request: Request, maxBytes = MAX_BODY_BYTES): Pro
   }
 }
 
+/** Custom SQLSTATEs raised by the database (supabase/migrations: save_library_snapshot, publish_my_shelf). */
+export const SQLSTATE_READ_ONLY = "BKRO1";
+export const SQLSTATE_BOOK_LIMIT = "BKLM1";
+
+export const READ_ONLY_MESSAGE =
+  "Your library is read-only. Get Bookload Premium in the Bookload app to edit it again.";
+
+export function readOnlyError(): ApiError {
+  return new ApiError("read_only", READ_ONLY_MESSAGE);
+}
+
+export function bookLimitError(limit: number | null): ApiError {
+  return new ApiError(
+    "book_limit_reached",
+    limit === null ? "You've reached your plan's book limit." : `You've reached your plan's limit of ${limit} books.`,
+  );
+}
+
 /** Maps a Supabase/PostgREST error into an ApiError without leaking internals. */
 export function fromDatabaseError(error: { code?: string; message?: string }, fallback: string): ApiError {
+  if (error.code === SQLSTATE_READ_ONLY) return readOnlyError();
+  if (error.code === SQLSTATE_BOOK_LIMIT) {
+    const match = /limit of (\d{1,5}) books/.exec(error.message || "");
+    return bookLimitError(match ? Number(match[1]) : null);
+  }
   if (error.code === "42501") return new ApiError("forbidden", "You are not allowed to do that.");
   if (error.code === "22023") return new ApiError("bad_request", error.message || fallback);
   if (error.code === "23503") return new ApiError("conflict", "That record is still in use.");

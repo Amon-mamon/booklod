@@ -12,7 +12,9 @@ import { PLAN_COLUMNS, getSettings, toPlan, type Plan } from "./catalog";
 // Every function here takes the service-role client. RLS does not apply, so
 // every query is scoped explicitly by id. Callers must have passed requireAdmin.
 
-const PROTECTED_PLAN = "starter";
+/** Entitlements (plan_for_user) are built on these two rows. */
+const PROTECTED_PLANS = ["free", "premium"];
+const DEFAULT_PLAN = "free";
 
 export interface AdminUserSummary {
   id: string;
@@ -26,6 +28,9 @@ export interface AdminUserSummary {
   source: string;
   isAdmin: boolean;
   bookCount: number;
+  bookLimit: number | null;
+  extraSlots: number;
+  readOnly: boolean;
 }
 
 export async function listUsers(admin: SupabaseClient, query: UserListQuery) {
@@ -48,6 +53,9 @@ export async function listUsers(admin: SupabaseClient, query: UserListQuery) {
     source: String(r.source),
     isAdmin: r.is_admin === true,
     bookCount: Number(r.book_count ?? 0),
+    bookLimit: typeof r.book_limit === "number" ? r.book_limit : null,
+    extraSlots: Number(r.extra_slots ?? 0),
+    readOnly: r.read_only === true,
   }));
   const total = rows.length > 0 ? Number(rows[0].total_count ?? rows.length) : 0;
   return { users, total, limit: query.limit, offset: query.offset };
@@ -62,7 +70,7 @@ export async function getUser(admin: SupabaseClient, userId: string) {
     admin.from("profiles").select("data").eq("id", userId).maybeSingle(),
     admin
       .from("subscriptions")
-      .select("plan_id, status, current_period_end, source, note, updated_by, updated_at")
+      .select("plan_id, status, current_period_end, source, store, will_renew, note, updated_by, updated_at")
       .eq("user_id", userId)
       .maybeSingle(),
     admin.from("admins").select("user_id").eq("user_id", userId).maybeSingle(),
@@ -76,6 +84,7 @@ export async function getUser(admin: SupabaseClient, userId: string) {
   const data = (profile.data?.data || {}) as Record<string, unknown>;
   const sub = subscription.data as Record<string, unknown> | null;
   const books = Array.isArray(library.data?.books) ? library.data.books : [];
+  const effective = (plan.data || {}) as Record<string, unknown>;
 
   return {
     id: user.id,
@@ -89,12 +98,16 @@ export async function getUser(admin: SupabaseClient, userId: string) {
     bookCount: books.length,
     shareEnabled: data.shareEnabled === true,
     effectivePlan: plan.data,
+    readOnly: effective.readOnly === true,
+    extraSlots: typeof effective.extraSlots === "number" ? effective.extraSlots : 0,
     subscription: sub
       ? {
           planId: String(sub.plan_id),
           status: String(sub.status),
           currentPeriodEnd: (sub.current_period_end as string | null) ?? null,
           source: String(sub.source),
+          store: (sub.store as string | null) ?? null,
+          willRenew: sub.will_renew === true,
           note: String(sub.note ?? ""),
           updatedBy: (sub.updated_by as string | null) ?? null,
           updatedAt: String(sub.updated_at),
@@ -136,7 +149,18 @@ async function enforceSharing(admin: SupabaseClient, userId: string) {
   if (stateError) throw fromDatabaseError(stateError, "Unable to update that user's share state.");
 }
 
-async function writeSubscription(
+function sameInstant(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return !a && !b;
+  return Date.parse(a) === Date.parse(b);
+}
+
+/**
+ * Admin edit of a user's subscription. Changing the plan or the end date
+ * turns the row into an admin grant (source 'admin', no store, no renewal).
+ * Any other edit (note, status) of a store-paid row keeps source, store and
+ * will_renew, so RevenueCat stays in charge of it.
+ */
+export async function writeSubscription(
   admin: SupabaseClient,
   actorId: string,
   userId: string,
@@ -144,22 +168,31 @@ async function writeSubscription(
 ) {
   const { data: existing, error } = await admin
     .from("subscriptions")
-    .select("plan_id, status, current_period_end, note")
+    .select("plan_id, status, current_period_end, note, source, store, will_renew")
     .eq("user_id", userId)
     .maybeSingle();
   if (error) throw fromDatabaseError(error, "Unable to load that subscription.");
 
-  const planId = patch.planId ?? (existing?.plan_id as string | undefined) ?? PROTECTED_PLAN;
+  const planId = patch.planId ?? (existing?.plan_id as string | undefined) ?? DEFAULT_PLAN;
   await requireAssignablePlan(admin, planId);
+
+  const currentEnd = (existing?.current_period_end as string | null | undefined) ?? null;
+  const nextEnd = patch.currentPeriodEnd !== undefined ? patch.currentPeriodEnd : currentEnd;
+  const grantChanged = !existing || planId !== existing.plan_id || !sameInstant(nextEnd, currentEnd);
+  const keepStoreFields = !grantChanged && existing?.source === "payment";
 
   const row = {
     user_id: userId,
     plan_id: planId,
     status: patch.status ?? existing?.status ?? "active",
-    current_period_end:
-      patch.currentPeriodEnd !== undefined ? patch.currentPeriodEnd : (existing?.current_period_end ?? null),
+    current_period_end: nextEnd,
     note: patch.note ?? existing?.note ?? "",
-    source: "admin",
+    // An admin grant (e.g. premium with an end date, or null = until revoked)
+    // never renews and isn't tied to a store. RevenueCat syncs leave an
+    // active admin grant alone unless a purchase runs longer.
+    ...(keepStoreFields
+      ? { source: "payment", store: existing?.store ?? null, will_renew: existing?.will_renew === true }
+      : { source: "admin", store: null, will_renew: false, is_sandbox: false }),
     updated_by: actorId,
     updated_at: new Date().toISOString(),
   };
@@ -260,8 +293,8 @@ export async function createPlan(admin: SupabaseClient, row: PlanRow) {
 
 export async function updatePlan(admin: SupabaseClient, planId: string, row: PlanRow) {
   const current = await getPlan(admin, planId);
-  if (planId === PROTECTED_PLAN && (row.is_active === false || row.kind === "addon")) {
-    throw new ApiError("bad_request", "Starter is the default plan and must stay an active plan.");
+  if (PROTECTED_PLANS.includes(planId) && (row.is_active === false || row.kind === "addon" || row.slots != null)) {
+    throw new ApiError("bad_request", "Free and Premium are built-in plans and must stay active plans.");
   }
   if (row.kind === "addon" && current.subscriberCount > 0) {
     throw new ApiError("conflict", "Move this plan's subscribers to another plan before making it an add-on.");
@@ -282,7 +315,9 @@ export async function updatePlan(admin: SupabaseClient, planId: string, row: Pla
 }
 
 export async function deletePlan(admin: SupabaseClient, planId: string) {
-  if (planId === PROTECTED_PLAN) throw new ApiError("bad_request", "Starter is the default plan and can't be deleted.");
+  if (PROTECTED_PLANS.includes(planId)) {
+    throw new ApiError("bad_request", "Free and Premium are built-in plans and can't be deleted.");
+  }
   const plan = await getPlan(admin, planId);
   if (plan.subscriberCount > 0) {
     throw new ApiError(

@@ -85,10 +85,13 @@ export interface PlanRow {
   sort_order?: number;
   features?: string[];
   kind?: (typeof PLAN_KINDS)[number];
+  slots?: number | null;
+  store_product_id?: string | null;
 }
 
 const PLAN_FIELDS =
-  "name, description, priceCents, currency, billingInterval, bookLimit, canShare, selfService, isActive, sortOrder, features, kind";
+  "name, description, priceCents, currency, billingInterval, bookLimit, canShare, isActive, sortOrder, features, kind, slots, storeProductId";
+export const STORE_PRODUCT_ID_PATTERN = /^[a-z0-9_.]{1,100}$/;
 
 export function parsePlanInput(raw: unknown, mode: "create" | "update"): PlanRow {
   const input = requireObject(raw);
@@ -121,14 +124,32 @@ export function parsePlanInput(raw: unknown, mode: "create" | "update"): PlanRow
   }
   const canShare = bool(input, "canShare");
   if (canShare !== undefined) row.can_share = canShare;
+  // Plans are only sold through the app stores now; nothing is self-service.
   const selfService = bool(input, "selfService");
-  if (selfService !== undefined) row.self_service = selfService;
+  if (selfService === true) bad("\"selfService\" is no longer supported. Plans are purchased in the Bookload app.");
+  if (selfService !== undefined) row.self_service = false;
   const isActive = bool(input, "isActive");
   if (isActive !== undefined) row.is_active = isActive;
   const sortOrder = int(input, "sortOrder", -1000, 1000);
   if (sortOrder !== undefined) row.sort_order = sortOrder;
   const kind = oneOf(input, "kind", PLAN_KINDS);
   if (kind !== undefined) row.kind = kind;
+  if (input.slots === null) row.slots = null;
+  else {
+    const slots = int(input, "slots", 1, 1000);
+    if (slots !== undefined) row.slots = slots;
+  }
+  if (row.slots != null && row.kind === "plan") bad("\"slots\" is only for add-ons (slot packs).");
+  if (input.storeProductId === null || input.storeProductId === "") row.store_product_id = null;
+  else {
+    const storeProductId = str(input, "storeProductId", 100, 1);
+    if (storeProductId !== undefined) {
+      if (!STORE_PRODUCT_ID_PATTERN.test(storeProductId)) {
+        bad("\"storeProductId\" must be lowercase letters, digits, _ or . (e.g. bookload_slots_15).");
+      }
+      row.store_product_id = storeProductId;
+    }
+  }
 
   if (input.features !== undefined) {
     if (!Array.isArray(input.features) || input.features.length > 20) bad("\"features\" must be a list of at most 20 items.");
@@ -243,11 +264,14 @@ export type AppSettings = {
   pricing_footnote: string;
 };
 
+export const PRICING_FOOTNOTE =
+  "Prices are in Philippine pesos (PHP). Purchases are made in the Bookload mobile app through the App Store or Google Play.";
+
 export const DEFAULT_SETTINGS: AppSettings = {
   announcement_enabled: false,
   announcement_text: "",
   support_email: "",
-  pricing_footnote: "",
+  pricing_footnote: PRICING_FOOTNOTE,
 };
 
 export function parseSettingsPatch(raw: unknown): Partial<AppSettings> {

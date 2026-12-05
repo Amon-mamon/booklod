@@ -5,7 +5,9 @@ import { C } from "../../../app/components/theme";
 import { OWNERSHIP, READING } from "../../shared/shared";
 import { EmptyState } from "../components/ReadingDigest";
 import { BookCard } from "../components/BookCard";
-import type { BookRecord } from "../../shared/types";
+import { ReadOnlyBanner } from "../../shared/components/PlanNotices";
+import { atBookLimit } from "../../shared/plan";
+import type { BookloadProfile, BookRecord } from "../../shared/types";
 
 
 
@@ -20,19 +22,14 @@ export const READING_FILTERS = ["All", "To Read", "Reading", "Done Reading"];
 export const FORMAT_FILTERS = ["All", "Physical", "E-book", "Kindle"];
 
 
-/**
- * @param {{
- *   books: import("../shared/types").BookRecord[],
- *   onOpen: (book: import("../shared/types").BookRecord) => void,
- *   onAdd: () => void
- * }} props
- */
 interface LibraryProps {
   books: BookRecord[];
+  profile: Pick<BookloadProfile, "plan" | "bookLimit" | "readOnly" | "retentionEndsAt">;
   onOpen: (book: BookRecord) => void;
 }
 
-export function Library({ books, onOpen }: LibraryProps) {
+export function Library({ books, profile, onOpen }: LibraryProps) {
+  const full = !profile.readOnly && atBookLimit(profile, books.length);
   const [query, setQuery] = useState("");
   const [ownershipFilter, setOwnershipFilter] = useState("All");
   const [readingFilter, setReadingFilter] = useState("All");
@@ -64,6 +61,18 @@ export function Library({ books, onOpen }: LibraryProps) {
 
   return (
     <div className="max-w-xl mx-auto pb-6">
+      {profile.readOnly && <ReadOnlyBanner retentionEndsAt={profile.retentionEndsAt} className="mb-3" />}
+      <p className="text-xs mb-2 flex items-center gap-2" style={{ color: C.muted }}>
+        <span>
+          <span className="font-semibold" style={{ color: C.navy }}>{books.length}</span>
+          {typeof profile.bookLimit === "number" ? ` / ${profile.bookLimit}` : ""} books
+        </span>
+        {full && (
+          <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: C.orangeT, color: C.navy }}>
+            {profile.plan === "premium" ? "Library full. Add slots in the Bookload app" : "Library full. Upgrade in the Bookload app"}
+          </span>
+        )}
+      </p>
       <div className="flex gap-2 mb-3">
         <div className="relative flex-1">
           <Search size={16} className="absolute left-3 top-3" style={{ color: "#9A958D" }} />
@@ -143,7 +152,7 @@ export function Library({ books, onOpen }: LibraryProps) {
           <EmptyState
             icon={LibraryIcon}
             title="Your shelf is empty"
-            subtitle='Tap + to log the first one.'
+            subtitle={profile.readOnly ? "Your library is read-only, so books can't be added." : "Tap + to log the first one."}
           />
         ) : (
           <EmptyState icon={Search} title="No books match" subtitle="Try a different search or filter." />

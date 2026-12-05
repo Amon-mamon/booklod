@@ -349,7 +349,7 @@ function CreateUserForm({ plans, showToast, onDone }: { plans: AdminPlan[]; show
       </Field>
       <Field label="Plan">
         <select className={inputClass} style={inputStyle} value={planId} onChange={(e) => setPlanId(e.target.value)}>
-          <option value="">Default (Starter)</option>
+          <option value="">Default (Free, 3 months from sign-up)</option>
           {plans.filter((p) => p.kind === "plan").map((p) => (
             <option key={p.id} value={p.id}>{p.name}</option>
           ))}
@@ -383,7 +383,7 @@ function UserEditor({
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [name, setName] = useState("");
-  const [planId, setPlanId] = useState("starter");
+  const [planId, setPlanId] = useState("premium");
   const [status, setStatus] = useState("active");
   const [periodEnd, setPeriodEnd] = useState("");
   const [note, setNote] = useState("");
@@ -392,7 +392,7 @@ function UserEditor({
   const hydrate = (u: AdminUserDetail) => {
     setUser(u);
     setName(u.name);
-    setPlanId(u.subscription?.planId ?? "starter");
+    setPlanId(u.subscription?.planId ?? "premium");
     setStatus(u.subscription?.status ?? "active");
     setPeriodEnd(localDay(u.subscription?.currentPeriodEnd));
     setNote(u.subscription?.note ?? "");
@@ -425,7 +425,7 @@ function UserEditor({
       const body: Record<string, unknown> = {};
       const sub = user.subscription;
       const subChanged =
-        planId !== (sub?.planId ?? "starter") ||
+        planId !== (sub?.planId ?? "premium") ||
         status !== (sub?.status ?? "active") ||
         periodEnd !== localDay(sub?.currentPeriodEnd) ||
         note !== (sub?.note ?? "");
@@ -518,14 +518,14 @@ function UserEditor({
                 ))}
               </select>
             </Field>
-            <Field label="Status" hint="Only an active subscription counts. Otherwise the user falls back to Starter.">
+            <Field label="Status" hint="Only an active subscription counts. Otherwise the user gets Free during their first 3 months, then Read-Only Mode.">
               <select className={inputClass} style={inputStyle} value={status} onChange={(e) => setStatus(e.target.value)}>
                 <option value="active">Active</option>
                 <option value="past_due">Past due</option>
                 <option value="canceled">Canceled</option>
               </select>
             </Field>
-            <Field label="Ends on" hint="Leave empty for no end date. After this date the user falls back to Starter.">
+            <Field label="Ends on" hint="Leave empty for no end date (admin grants only). After this date the user goes to Read-Only Mode unless still in their free period.">
               <input className={inputClass} style={inputStyle} type="date" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} />
             </Field>
             <Field label="Internal note">
@@ -598,7 +598,7 @@ function PlansTab({
     <div>
       <div className="flex justify-between items-center mb-3">
         <p className="text-xs" style={{ color: C.muted }}>
-          Changes apply right away to the pricing page, the upgrade screen and new subscriptions.
+          Changes apply right away to the pricing page. Store prices are set in App Store Connect and Google Play Console; keep them in sync by hand.
         </p>
         <PrimaryButton onClick={() => setEditing("new")}>
           <Plus size={13} /> New
@@ -611,7 +611,7 @@ function PlansTab({
             <Loader2 className="animate-spin" size={18} style={{ color: C.green }} />
           </div>
         ) : plans.length === 0 ? (
-          <p className="text-sm text-center py-10" style={{ color: C.muted }}>No plans. Run supabase/schema.sql to seed them.</p>
+          <p className="text-sm text-center py-10" style={{ color: C.muted }}>No plans. Apply the supabase/migrations files to seed them.</p>
         ) : (
           plans.map((p, i) => (
             <button
@@ -625,7 +625,8 @@ function PlansTab({
                   {p.name} <span className="text-[11px]" style={{ color: C.muted }}>({p.id})</span>
                 </p>
                 <p className="text-xs" style={{ color: C.muted }}>
-                  {formatPrice(p)} {intervalLabel(p.billingInterval)} · {p.kind === "addon" ? "add-on" : `${p.subscriberCount} subscribers`}
+                  {formatPrice(p)} {intervalLabel(p.billingInterval)} · {p.kind === "addon" ? `add-on${p.slots ? ` · +${p.slots} slots` : ""}` : `${p.subscriberCount} subscribers`}
+                  {p.storeProductId ? ` · ${p.storeProductId}` : ""}
                   {p.canShare ? " · sharing" : ""}
                   {p.isActive ? "" : " · inactive"}
                 </p>
@@ -649,11 +650,12 @@ function PlanEditor({ plan, showToast, onDone }: { plan: AdminPlan | null; showT
   const [interval, setInterval] = useState<AdminPlan["billingInterval"]>(plan?.billingInterval ?? "month");
   const [bookLimit, setBookLimit] = useState(plan?.bookLimit ? String(plan.bookLimit) : "");
   const [canShare, setCanShare] = useState(plan?.canShare ?? false);
-  const [selfService, setSelfService] = useState(plan?.selfService ?? false);
   const [isActive, setIsActive] = useState(plan?.isActive ?? true);
   const [sortOrder, setSortOrder] = useState(String(plan?.sortOrder ?? 0));
   const [kind, setKind] = useState<AdminPlan["kind"]>(plan?.kind ?? "plan");
   const [features, setFeatures] = useState((plan?.features ?? []).join("\n"));
+  const [slots, setSlots] = useState(plan?.slots ? String(plan.slots) : "");
+  const [storeProductId, setStoreProductId] = useState(plan?.storeProductId ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -665,6 +667,10 @@ function PlanEditor({ plan, showToast, onDone }: { plan: AdminPlan | null; showT
     if (limit !== null && (!Number.isInteger(limit) || limit < 1 || limit > 5000)) return setError("Book limit must be 1–5000, or empty for unlimited.");
     const order = Number(sortOrder);
     if (!Number.isInteger(order)) return setError("Sort order must be a whole number.");
+    const slotCount = kind === "addon" && slots.trim() !== "" ? Number(slots) : null;
+    if (slotCount !== null && (!Number.isInteger(slotCount) || slotCount < 1 || slotCount > 1000)) return setError("Slots must be 1–1000, or empty.");
+    const productId = storeProductId.trim();
+    if (productId && !/^[a-z0-9._]{1,100}$/.test(productId)) return setError("Store product id: lowercase letters, digits, dots and underscores only.");
 
     const body: Record<string, unknown> = {
       name: name.trim(),
@@ -674,10 +680,11 @@ function PlanEditor({ plan, showToast, onDone }: { plan: AdminPlan | null; showT
       billingInterval: interval,
       bookLimit: limit,
       canShare,
-      selfService,
       isActive,
       sortOrder: order,
       kind,
+      slots: slotCount,
+      storeProductId: productId || null,
       features: features.split("\n").map((f) => f.trim()).filter(Boolean),
     };
     setBusy(true);
@@ -760,22 +767,29 @@ function PlanEditor({ plan, showToast, onDone }: { plan: AdminPlan | null; showT
             <input className={inputClass} style={inputStyle} inputMode="numeric" value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} />
           </Field>
         </div>
-        <Field label="Features" hint="One per line. Shown on the pricing page and upgrade screen.">
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Slots" hint={kind === "addon" ? "Permanent slots this pack adds" : "Add-ons only"}>
+            <input className={inputClass} style={inputStyle} inputMode="numeric" value={kind === "addon" ? slots : ""} disabled={kind !== "addon"} onChange={(e) => setSlots(e.target.value)} />
+          </Field>
+          <Field label="Store product id" hint="Same id on App Store and Google Play">
+            <input className={inputClass} style={inputStyle} value={storeProductId} maxLength={100} onChange={(e) => setStoreProductId(e.target.value)} placeholder="bookload_premium_yearly" />
+          </Field>
+        </div>
+        <Field label="Features" hint="One per line. Shown on the pricing page.">
           <textarea className={inputClass} style={inputStyle} rows={5} value={features} onChange={(e) => setFeatures(e.target.value)} />
         </Field>
         <Check label="Includes Share Your Shelf" checked={canShare} onChange={setCanShare} />
-        <Check label="Users can pick it themselves in the app (demo checkout)" checked={selfService} onChange={setSelfService} />
         <Check label="Active (shown to users)" checked={isActive} onChange={setIsActive} />
         {!isNew && plan.subscriberCount > 0 && price !== centsToInput(plan.priceCents) && (
           <p className="text-[11px] mt-2" style={{ color: C.orange }}>
-            The new price shows everywhere immediately. Existing subscribers stay on this plan; no one is charged automatically
-            (there is no payment provider yet).
+            The new price shows on the pricing page immediately. It doesn&apos;t change what the App Store or Google Play
+            charges: update the store price too.
           </p>
         )}
       </Card>
       <div className="flex flex-wrap gap-2">
         <PrimaryButton busy={busy} onClick={save}>{isNew ? "Create plan" : "Save plan"}</PrimaryButton>
-        {!isNew && plan.id !== "starter" && (
+        {!isNew && plan.id !== "free" && plan.id !== "premium" && (
           <GhostButton danger disabled={busy} onClick={() => setConfirmDelete(true)}>
             <Trash2 size={13} /> Delete
           </GhostButton>

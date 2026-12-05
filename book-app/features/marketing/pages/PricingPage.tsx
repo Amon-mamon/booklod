@@ -1,38 +1,67 @@
 "use client";
-import { useEffect, useState } from "react";
-import { Check } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { Check, Loader2 } from "lucide-react";
 import { C } from "../../../app/components/theme";
 import { useRouter } from "next/navigation";
 import { formatPrice, loadPlans, loadSettings, type PublicPlan } from "../../profile/data/profile-repository";
+import { StoreLinks } from "../../shared/components/PlanNotices";
+import { storeLinks } from "../../shared/plan";
+import { getErrorMessage } from "../../shared/types";
 
-interface PricingCardProps {
-  badge?: string;
-  badgeColor?: string;
-  name: string;
-  price: string;
-  priceNote?: string;
-  subtext: string;
-  features: string[];
-  cta: string;
-  onCta: () => void;
-  highlight?: boolean;
+// Text from docs/01-pricing.md. Plan rows from GET /api/v1/plans override the
+// numbers and feature lists; these are the fallback when the API can't be reached.
+const FALLBACK = {
+  free: {
+    priceCents: 0,
+    bookLimit: 5,
+    features: [
+      "Up to 5 saved books",
+      "Saved to your Bookload account (cloud)",
+      "Save book-cover images",
+      "Track reading progress",
+      "Add personal notes and ratings",
+      "Share your library using available sharing features",
+      "Available on the web and mobile apps",
+    ],
+  },
+  premium: {
+    priceCents: 14900,
+    bookLimit: 100,
+    features: [
+      "Up to 100 saved books",
+      "Cloud storage and backup",
+      "Cross-device synchronization",
+      "Save book-cover images",
+      "Reading progress and history",
+      "Personal notes and ratings",
+      "Library sharing and all available reading features",
+    ],
+  },
+  slots_15: { priceCents: 4900, slots: 15 },
+  slots_50: { priceCents: 9900, slots: 50 },
+} as const;
+
+const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+/** "five (5)" for small numbers, as the pricing doc writes them; plain digits otherwise. */
+function spelled(n: number): string {
+  return Number.isInteger(n) && n >= 0 && n < NUMBER_WORDS.length ? `${NUMBER_WORDS[n]} (${n})` : String(n);
 }
 
-// ---------------------------------------------------------------------------
-// Pricing page
-// ---------------------------------------------------------------------------
-export function PricingCard({
-  badge,
-  badgeColor,
-  name,
-  price,
-  priceNote,
-  subtext,
-  features,
-  cta,
-  onCta,
-  highlight = false,
-}: PricingCardProps) {
+function peso(priceCents: number, currency = "PHP"): string {
+  return formatPrice({ priceCents, currency });
+}
+
+interface PricingCardProps {
+  name: string;
+  price: string;
+  priceNote: string;
+  features: string[];
+  highlight?: boolean;
+  children: ReactNode;
+}
+
+export function PricingCard({ name, price, priceNote, features, highlight = false, children }: PricingCardProps) {
   return (
     <div
       className="relative rounded-3xl p-6 sm:p-7 flex flex-col"
@@ -42,179 +71,189 @@ export function PricingCard({
         boxShadow: highlight ? "0 20px 40px -12px rgba(27,42,58,0.35)" : "none",
       }}
     >
-      {badge && (
-        <span
-          className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-[11px] font-semibold text-white whitespace-nowrap"
-          style={{ background: badgeColor }}
-        >
-          {badge}
-        </span>
-      )}
-      <h3 className="text-lg font-bold" style={{ color: highlight ? "white" : C.navy }}>{name}</h3>
-      <div className="mt-3 flex items-baseline gap-1.5">
+      <h2 className="text-lg font-bold" style={{ color: highlight ? "white" : C.navy }}>{name}</h2>
+      <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <span className="text-3xl sm:text-4xl font-bold" style={{ color: highlight ? "white" : C.navy }}>{price}</span>
-        {priceNote && (
-          <span className="text-sm" style={{ color: highlight ? "#B9C2C9" : C.muted }}>{priceNote}</span>
-        )}
+        <span className="text-sm" style={{ color: highlight ? "#D5DBE0" : C.muted }}>{priceNote}</span>
       </div>
-      <p className="text-sm mt-1.5" style={{ color: highlight ? "#B9C2C9" : C.muted }}>{subtext}</p>
 
       <ul className="mt-5 space-y-2.5 flex-1">
         {features.map((f) => (
           <li key={f} className="flex items-start gap-2 text-sm" style={{ color: highlight ? "white" : C.navy }}>
-            <Check size={15} style={{ color: highlight ? C.orange : C.green, marginTop: 2, flexShrink: 0 }} />
+            <Check size={15} aria-hidden style={{ color: highlight ? C.orange : C.green, marginTop: 2, flexShrink: 0 }} />
             {f}
           </li>
         ))}
       </ul>
 
-      <button
-        onClick={onCta}
-        className="mt-6 w-full rounded-full py-3 text-sm font-semibold whitespace-nowrap"
-        style={{
-          background: highlight ? C.orange : C.navyT,
-          color: highlight ? "white" : C.navy,
-        }}
-      >
-        {cta}
-      </button>
+      <div className="mt-6">{children}</div>
     </div>
   );
 }
 
-
 export function PricingPage() {
   const router = useRouter();
-  const [yearly, setYearly] = useState(false);
   const [plans, setPlans] = useState<PublicPlan[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [footnote, setFootnote] = useState("");
 
-  // Prices, names and features are edited by admins in the plans table.
-  // The hard-coded values below are only a fallback if it can't be reached.
   useEffect(() => {
     let active = true;
-    loadPlans().then((next) => active && setPlans(next)).catch(() => undefined);
-    loadSettings().then((next) => active && setFootnote(next.pricing_footnote)).catch(() => undefined);
+    loadPlans()
+      .then((next) => {
+        if (!active) return;
+        setPlans(next);
+        setError("");
+      })
+      .catch((e: unknown) => active && setError(getErrorMessage(e, "Unable to load current prices.")))
+      .finally(() => active && setLoading(false));
+    loadSettings()
+      .then((next) => active && setFootnote(next.pricing_footnote))
+      .catch(() => undefined);
     return () => {
       active = false;
     };
   }, []);
 
   const byId = (id: string) => plans.find((p) => p.id === id);
-  const starter = byId("starter");
-  const plusMonthly = byId("plus");
-  const plusYearly = byId("plus_yearly");
-  const plus = yearly ? plusYearly : plusMonthly;
-  const pack = byId("capacity_pack");
-  const perMonth = plusYearly ? formatPrice({ ...plusYearly, priceCents: Math.round(plusYearly.priceCents / 12) }) : "₱75";
-  const savePercent =
-    plusMonthly && plusYearly && plusMonthly.priceCents > 0
-      ? Math.round((1 - plusYearly.priceCents / (plusMonthly.priceCents * 12)) * 100)
-      : 25;
+  const free = byId("free");
+  const premium = byId("premium");
+  const slots15 = byId("slots_15");
+  const slots50 = byId("slots_50");
 
-  function goStart() {
-    router.push("/signin");
-  }
+  const freeLimit = free?.bookLimit ?? FALLBACK.free.bookLimit;
+  const premiumLimit = premium?.bookLimit ?? FALLBACK.premium.bookLimit;
+  const freePrice = peso(free?.priceCents ?? FALLBACK.free.priceCents, free?.currency);
+  const premiumPrice = peso(premium?.priceCents ?? FALLBACK.premium.priceCents, premium?.currency);
+  const expansions = [
+    {
+      slots: slots15?.slots ?? FALLBACK.slots_15.slots,
+      price: peso(slots15?.priceCents ?? FALLBACK.slots_15.priceCents, slots15?.currency),
+    },
+    {
+      slots: slots50?.slots ?? FALLBACK.slots_50.slots,
+      price: peso(slots50?.priceCents ?? FALLBACK.slots_50.priceCents, slots50?.currency),
+    },
+  ];
+  const hasStores = storeLinks().length > 0;
 
   return (
     <div>
       <section className="px-4 sm:px-6 pt-14 sm:pt-20 pb-8 text-center">
         <h1 className="text-3xl sm:text-4xl font-bold" style={{ color: C.navy }}>
-          Simple pricing. Your books, always yours.
+          Pricing Details
         </h1>
-        <p className="mx-auto mt-4 max-w-lg text-base leading-relaxed" style={{ color: C.muted }}>
-          Buy room for your shelf once, or go unlimited with Plus. Either way — canceling or
-          running low on slots never removes a book you already added.
+        <p className="mx-auto mt-4 max-w-lg text-base leading-relaxed" style={{ color: C.navy }}>
+          Start free for three months. When you need more room, get Bookload Premium in the Bookload app.
         </p>
-
-        <div className="inline-flex items-center gap-1 rounded-full p-1 mt-8" style={{ background: C.navyT }}>
-          <button
-            onClick={() => setYearly(false)}
-            className="rounded-full px-4 py-1.5 text-xs font-semibold transition"
-            style={{ background: !yearly ? "white" : "transparent", color: C.navy }}
-          >
-            Monthly
-          </button>
-          <button
-            onClick={() => setYearly(true)}
-            className="rounded-full px-4 py-1.5 text-xs font-semibold transition"
-            style={{ background: yearly ? "white" : "transparent", color: C.navy }}
-          >
-            Yearly {savePercent > 0 && <span style={{ color: C.green }}>· save {savePercent}%</span>}
-          </button>
-        </div>
+        {loading && (
+          <p role="status" className="mt-4 inline-flex items-center gap-2 text-xs" style={{ color: C.muted }}>
+            <Loader2 size={14} className="animate-spin" aria-hidden /> Loading current prices…
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="mx-auto mt-4 max-w-md text-xs rounded-lg px-3 py-2" style={{ background: "#FDECEC", color: "#B23A3A" }}>
+            {error} Showing standard prices.
+          </p>
+        )}
       </section>
 
-      <section className="px-4 sm:px-6 pb-10">
-        <div className="max-w-5xl mx-auto grid grid-cols-1 sm:grid-cols-3 gap-6 items-start pt-4">
+      <section className="px-4 sm:px-6 pb-12">
+        <div className="max-w-3xl mx-auto grid grid-cols-1 sm:grid-cols-2 gap-6 items-stretch">
           <PricingCard
-            name={starter?.name ?? "Starter"}
-            price={starter ? formatPrice(starter) : "₱99"}
-            priceNote="one-time"
-            subtext={starter?.bookLimit ? `${starter.bookLimit} permanent book slots` : "20 permanent book slots"}
-            features={starter?.features.length ? starter.features : [
-              "All core tracking — read status, ownership, notes",
-              "Title search & auto-fill",
-              "Reading digest & Books by Month",
-              "Slots never expire, never re-billed",
-            ]}
-            cta="Get Starter"
-            onCta={goStart}
-          />
+            name={free?.name || "Free"}
+            price={freePrice}
+            priceNote="| 3 months"
+            features={free?.features.length ? free.features : [...FALLBACK.free.features]}
+          >
+            <button
+              onClick={() => router.push("/signin")}
+              className="w-full min-h-[44px] rounded-full py-3 text-sm font-semibold"
+              style={{ background: C.navyT, color: C.navy }}
+            >
+              Get Started Free
+            </button>
+          </PricingCard>
           <PricingCard
-            badge="MOST FLEXIBLE"
-            badgeColor={C.green}
             highlight
-            name={plusMonthly?.name ?? "Booklod Plus"}
-            price={plus ? formatPrice(plus) : yearly ? "₱899" : "₱99"}
-            priceNote={yearly ? "/year" : "/month"}
-            subtext={yearly ? `≈ ${perMonth}/month, billed yearly` : "Cancel anytime"}
-            features={plus?.features.length ? plus.features : [
-              "Unlimited book slots",
-              "Cover photos synced across devices",
-              "Full digest history & export",
-              "Share Your Shelf — invite-only, no public feed",
-              "Coming soon: shareable digest cards, reading streaks",
-            ]}
-            cta="Get Plus"
-            onCta={goStart}
-          />
-          <PricingCard
-            name={pack?.name ?? "Capacity Pack"}
-            price={pack ? formatPrice(pack) : "₱349"}
-            priceNote="one-time"
-            subtext="+100 permanent slots — stack as many as you need"
-            features={pack?.features.length ? pack.features : [
-              "Same core tracking as Starter",
-              "Cheapest way to grow past 20 books",
-              "Stackable — buy again anytime",
-              "No subscription required",
-            ]}
-            cta="Add Capacity"
-            onCta={goStart}
-          />
+            name={premium?.name || "Bookload Premium"}
+            price={`${premiumPrice}/year`}
+            priceNote="| Annual subscription"
+            features={premium?.features.length ? premium.features : [...FALLBACK.premium.features]}
+          >
+            <p className="text-sm font-semibold mb-2" style={{ color: "white" }}>
+              {hasStores ? "Get the Bookload app" : "Upgrade in the Bookload app"}
+            </p>
+            <StoreLinks dark />
+          </PricingCard>
         </div>
       </section>
 
-      <section className="px-4 sm:px-6 pb-16">
-        <div className="max-w-2xl mx-auto rounded-2xl p-5 sm:p-6" style={{ background: C.greenT }}>
-          <p className="text-sm font-semibold mb-1" style={{ color: C.navy }}>
-            Honest math, since we did it ourselves first
-          </p>
-          <p className="text-sm leading-relaxed" style={{ color: "#2E4A3B" }}>
-            Stacking Capacity Packs is cheaper than Plus if all you need is storage — Plus only
-            pays for itself once you actually want your cover photos following you across devices,
-            full digest export, or shelf sharing. We&apos;d rather you pick the one that fits, not the
-            one that sounds bigger.
+      <section className="px-4 sm:px-6 pb-12">
+        <div className="max-w-3xl mx-auto">
+          <h2 className="text-xl font-bold mb-4" style={{ color: C.navy }}>Permanent Library Expansion</h2>
+          <div className="rounded-2xl bg-white overflow-x-auto" style={{ border: `1px solid ${C.tan}` }}>
+            <table className="w-full text-sm text-left">
+              <thead>
+                <tr style={{ background: C.navyT, color: C.navy }}>
+                  <th scope="col" className="px-4 py-3 font-semibold">Additional capacity</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Price</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Payment</th>
+                </tr>
+              </thead>
+              <tbody>
+                {expansions.map((row, i) => (
+                  <tr key={row.slots} style={{ borderTop: i === 0 ? "none" : `1px solid ${C.tan}`, color: C.navy }}>
+                    <td className="px-4 py-3">+{row.slots} permanent book slots</td>
+                    <td className="px-4 py-3 font-semibold">{row.price}</td>
+                    <td className="px-4 py-3">One-time purchase</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-sm leading-relaxed mt-4" style={{ color: C.navy }}>
+            <strong>Expansion rule:</strong> purchased book slots do not expire and are added to the user&apos;s Premium
+            capacity. An active Premium subscription is required to use them. Permanent capacity is not a promise of
+            lifetime cloud hosting.
           </p>
         </div>
       </section>
+
+      <section className="px-4 sm:px-6 pb-12">
+        <div className="max-w-3xl mx-auto rounded-2xl p-5 sm:p-6" style={{ background: C.greenT }}>
+          <h2 className="text-base font-bold mb-3" style={{ color: C.navy }}>At-a-glance entitlement rules</h2>
+          <ul className="space-y-2 text-sm leading-relaxed list-disc pl-5" style={{ color: C.navy }}>
+            <li>Free access lasts three (3) months and supports up to {spelled(freeLimit)} saved books.</li>
+            <li>Premium costs {premiumPrice} per year and includes up to {premiumLimit} books plus cloud backup and synchronization.</li>
+            <li>One-time expansions add either {expansions[0].slots} or {expansions[1].slots} permanent book slots.</li>
+            <li>
+              When Free access or Premium expires, existing data is placed in Read-Only Mode for up to one (1) year,
+              subject to the detailed{" "}
+              <Link href="/terms" className="underline underline-offset-2">terms</Link> and{" "}
+              <Link href="/privacy" className="underline underline-offset-2">privacy policy</Link>.
+            </li>
+            <li>Read-Only Mode allows viewing but not adding or editing library content.</li>
+            <li>Account deletion is separate from subscription expiration and may permanently delete account-linked cloud data.</li>
+          </ul>
+        </div>
+      </section>
+
+      {hasStores && (
+        <section className="px-4 sm:px-6 pb-12 text-center">
+          <h2 className="text-xl font-bold" style={{ color: C.navy }}>Get the Bookload app</h2>
+          <p className="text-sm mt-2" style={{ color: C.muted }}>
+            Bookload Premium and expansions are purchased in the app through the App Store or Google Play.
+          </p>
+          <StoreLinks className="justify-center mt-4" />
+        </section>
+      )}
 
       <section className="px-4 sm:px-6 pb-20">
         <div className="max-w-2xl mx-auto text-center">
-          <p className="text-xs" style={{ color: "#B0AA9C" }}>
-            {footnote ||
-              "This preview simulates purchases and subscriptions for demo purposes — no real payment is processed. Prices shown in Philippine pesos."}
+          <p className="text-xs" style={{ color: C.muted }}>
+            {footnote || "Prices shown in Philippine pesos. The App Store or Google Play shows the final price before you buy."}
           </p>
         </div>
       </section>

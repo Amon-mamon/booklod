@@ -9,8 +9,10 @@ export default function ProfileRoute() {
       isAdmin={app.isAdmin}
       supportEmail={app.settings?.support_email || ""}
       profile={app.profile}
+      bookCount={app.books.length}
       onSignOut={app.signOut}
       onUpdateProfile={app.updateProfile}
+      onProfileChanged={app.setServerProfile}
       onDeleteAccount={app.deleteAccount}
       showToast={app.showToast}
     />

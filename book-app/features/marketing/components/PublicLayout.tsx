@@ -35,7 +35,7 @@ export function SiteHeader({ signedIn = false }: { signedIn?: boolean }) {
           <LogoMark size={28} />
           <span className="text-base font-bold" style={{ color: C.navy }}>
             Book<span style={{ color: C.green }}>l</span>
-            <span style={{ color: C.orange }}>od</span>
+            <span style={{ color: C.orange }}>oad</span>
           </span>
         </button>
 
@@ -126,14 +126,17 @@ export function SiteFooter() {
     <footer className="px-4 sm:px-6 py-8 text-center border-t" style={{ borderColor: C.tan }}>
       <p className="text-sm font-medium" style={{ color: C.navy }}>
         Book<span style={{ color: C.green }}>l</span>
-        <span style={{ color: C.orange }}>od</span>
+        <span style={{ color: C.orange }}>oad</span>
       </p>
       <p className="text-xs mt-1.5 max-w-xs mx-auto" style={{ color: C.muted }}>
         A personal book tracker to log what you&apos;ve read, what you own, and your reading history.
       </p>
-      <div className="flex items-center justify-center gap-4 mt-3 text-xs" style={{ color: C.muted }}>
-        <button onClick={() => navigate("/about")} className="hover:opacity-70 transition">About</button>
-        <button onClick={() => navigate("/blog")} className="hover:opacity-70 transition">Blog</button>
+      <div className="flex flex-wrap items-center justify-center gap-x-4 mt-3 text-xs" style={{ color: C.muted }}>
+        <button onClick={() => navigate("/pricing")} className="hover:opacity-70 transition py-2">Pricing</button>
+        <button onClick={() => navigate("/about")} className="hover:opacity-70 transition py-2">About</button>
+        <button onClick={() => navigate("/blog")} className="hover:opacity-70 transition py-2">Blog</button>
+        <button onClick={() => navigate("/terms")} className="hover:opacity-70 transition py-2">Terms &amp; Conditions</button>
+        <button onClick={() => navigate("/privacy")} className="hover:opacity-70 transition py-2">Privacy Policy</button>
       </div>
     </footer>
   );

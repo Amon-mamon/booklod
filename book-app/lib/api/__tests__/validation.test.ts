@@ -49,6 +49,7 @@ describe("parseProfilePatch", () => {
     });
     expect(() => parseProfilePatch({ shareCode: "X" })).toThrow(/Nothing to update/);
     expect(() => parseProfilePatch({ plan: "Gold Plan!" })).toThrow(/plan/);
+    expect(() => parseProfilePatch({ plan: "premium" })).toThrow(/Plans are purchased in the Bookload app/);
   });
 });
 

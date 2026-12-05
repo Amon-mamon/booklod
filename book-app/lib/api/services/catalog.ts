@@ -17,10 +17,14 @@ export interface Plan {
   sortOrder: number;
   features: string[];
   kind: "plan" | "addon";
+  /** Permanent book slots a slot pack adds (add-ons only). */
+  slots: number | null;
+  /** App Store / Google Play product id (same on both stores). */
+  storeProductId: string | null;
 }
 
 export const PLAN_COLUMNS =
-  "id, name, description, price_cents, currency, billing_interval, book_limit, can_share, self_service, is_active, sort_order, features, kind";
+  "id, name, description, price_cents, currency, billing_interval, book_limit, can_share, self_service, is_active, sort_order, features, kind, slots, store_product_id";
 
 export function toPlan(row: Record<string, unknown>): Plan {
   return {
@@ -37,6 +41,8 @@ export function toPlan(row: Record<string, unknown>): Plan {
     sortOrder: Number(row.sort_order ?? 0),
     features: Array.isArray(row.features) ? row.features.filter((f): f is string => typeof f === "string") : [],
     kind: row.kind === "addon" ? "addon" : "plan",
+    slots: typeof row.slots === "number" ? row.slots : null,
+    storeProductId: typeof row.store_product_id === "string" ? row.store_product_id : null,
   };
 }
 

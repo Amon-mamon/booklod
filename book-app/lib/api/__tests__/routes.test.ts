@@ -1,13 +1,42 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Minimal in-memory stand-in for the Supabase client used by the API.
+const FREE_PLAN = {
+  id: "free",
+  name: "Free",
+  canShare: true,
+  bookLimit: 5,
+  baseLimit: 5,
+  extraSlots: 0,
+  planStatus: "active",
+  readOnly: false,
+  accessEndsAt: "2027-03-05T00:00:00+00:00",
+  retentionEndsAt: null,
+  willRenew: false,
+  billingSource: "default",
+};
+const EXPIRED_PLAN = {
+  ...FREE_PLAN,
+  canShare: false,
+  planStatus: "expired",
+  readOnly: true,
+  retentionEndsAt: "2028-03-05T00:00:00+00:00",
+};
+const BILLING_PLANS = [
+  { id: "premium", kind: "plan", slots: null, store_product_id: "bookload_premium_yearly" },
+  { id: "slots_15", kind: "addon", slots: 15, store_product_id: "bookload_slots_15" },
+  { id: "slots_50", kind: "addon", slots: 50, store_product_id: "bookload_slots_50" },
+];
+
 const state = vi.hoisted(() => ({
   user: { id: "user-1", email: "reader@example.com", user_metadata: {}, app_metadata: { provider: "email" } } as unknown,
   validToken: "good-token",
   library: { books: [] as unknown[], revision: 0 },
   profile: null as unknown,
-  plan: { id: "starter", name: "Starter", canShare: false, bookLimit: null } as Record<string, unknown>,
+  plan: {} as Record<string, unknown>,
   isAdmin: false,
+  knownUsers: [] as string[],
+  plans: [] as Record<string, unknown>[],
   rpcCalls: [] as { name: string; args: unknown }[],
   rateLimitResult: { data: 0, error: null } as { data: number | null; error: unknown },
 }));
@@ -19,6 +48,13 @@ vi.mock("@supabase/supabase-js", () => ({
         token === state.validToken
           ? { data: { user: state.user }, error: null }
           : { data: { user: null }, error: { message: "invalid" } },
+      admin: {
+        getUserById: async (id: string) =>
+          state.knownUsers.includes(id)
+            ? { data: { user: { id } }, error: null }
+            : { data: { user: null }, error: { message: "User not found" } },
+        deleteUser: async () => ({ error: null }),
+      },
     },
     from: (table: string) => ({
       select: () => ({
@@ -28,29 +64,26 @@ vi.mock("@supabase/supabase-js", () => ({
               ? { data: state.library, error: null }
               : { data: state.profile ? { data: state.profile } : null, error: null },
         }),
+        not: async () => ({ data: table === "plans" ? state.plans : [], error: null }),
       }),
       upsert: async (row: { data: unknown }) => {
         state.profile = row.data;
         return { error: null };
       },
     }),
-    rpc: async (name: string, args: { p_expected_revision: number; p_books: unknown[]; p_plan_id?: string }) => {
+    rpc: async (name: string, args: { p_expected_revision: number; p_books: unknown[] }) => {
       state.rpcCalls.push({ name, args });
       if (name === "rate_limit_hit") return state.rateLimitResult;
-      if (name === "my_plan") return { data: state.plan, error: null };
+      if (name === "my_plan" || name === "plan_for_user") return { data: state.plan, error: null };
       if (name === "is_admin") return { data: state.isAdmin, error: null };
-      if (name === "set_my_plan") {
-        if (args.p_plan_id !== "plus" && args.p_plan_id !== "starter") {
-          return { data: null, error: { code: "42501", message: "That plan cannot be chosen from the app" } };
-        }
-        state.plan = { id: args.p_plan_id, name: args.p_plan_id, canShare: args.p_plan_id === "plus", bookLimit: null };
-        return { data: state.plan, error: null };
-      }
+      if (name.startsWith("billing_")) return { data: true, error: null };
       if (name === "publish_my_shelf") {
+        if (state.plan.readOnly) return { data: null, error: { code: "BKRO1", message: "read-only" } };
         return state.plan.canShare
           ? { data: "A".repeat(32), error: null }
-          : { data: null, error: { code: "42501", message: "Plus only" } };
+          : { data: null, error: { code: "42501", message: "not included" } };
       }
+      if (name !== "save_library_snapshot") return { data: null, error: { code: "42883", message: "no such function" } };
       if (args.p_expected_revision !== state.library.revision) return { data: null, error: null };
       state.library = { books: args.p_books, revision: state.library.revision + 1 };
       return { data: state.library.revision, error: null };
@@ -61,9 +94,12 @@ vi.mock("@supabase/supabase-js", () => ({
 import { GET as getLibrary } from "../../../app/api/v1/library/route";
 import { POST as addBook } from "../../../app/api/v1/library/books/route";
 import { DELETE as deleteBook, PUT as putBook } from "../../../app/api/v1/library/books/[id]/route";
-import { GET as getMe, PATCH as patchMe } from "../../../app/api/v1/me/route";
+import { DELETE as deleteMe, GET as getMe, PATCH as patchMe } from "../../../app/api/v1/me/route";
 import { POST as share } from "../../../app/api/v1/share/route";
 import { GET as adminUsers } from "../../../app/api/v1/admin/users/route";
+import { POST as billingSync } from "../../../app/api/v1/billing/sync/route";
+import { POST as billingWebhook } from "../../../app/api/v1/billing/webhook/route";
+import { PUT as putLibrary } from "../../../app/api/v1/library/route";
 import { resetRateLimits } from "../rate-limit";
 
 function req(path: string, init: RequestInit = {}, token = state.validToken) {
@@ -80,8 +116,13 @@ beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon";
   state.library = { books: [], revision: 0 };
   state.profile = null;
-  state.plan = { id: "starter", name: "Starter", canShare: false, bookLimit: null };
+  state.plan = { ...FREE_PLAN };
   state.isAdmin = false;
+  state.knownUsers = [];
+  state.plans = BILLING_PLANS;
+  delete process.env.REVENUECAT_SECRET_API_KEY;
+  delete process.env.REVENUECAT_WEBHOOK_AUTH;
+  vi.unstubAllGlobals();
   state.rpcCalls = [];
   state.rateLimitResult = { data: 0, error: null };
   delete process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -100,7 +141,20 @@ describe("API routes", () => {
     const res = await getMe(req("/api/v1/me"));
     const body = await res.json();
     expect(res.status).toBe(200);
-    expect(body.profile).toMatchObject({ name: "reader", plan: "starter", provider: "Email", avatarInitial: "R" });
+    expect(body.profile).toMatchObject({
+      name: "reader",
+      plan: "free",
+      planName: "Free",
+      bookLimit: 5,
+      baseLimit: 5,
+      readOnly: false,
+      planStatus: "active",
+      billingSource: "default",
+      provider: "Email",
+      avatarInitial: "R",
+    });
+    expect(body.profile.accessEndsAt).toBe("2027-03-05T00:00:00.000Z");
+    expect(state.profile).not.toHaveProperty("bookLimit");
     expect(state.profile).not.toBeNull();
   });
 
@@ -155,33 +209,74 @@ describe("API routes", () => {
     expect((await missingTitle.json()).error.message).toMatch(/title/);
   });
 
-  it("changes plan only through set_my_plan and never stores plan in profiles.data", async () => {
-    const res = await patchMe(req("/api/v1/me", { method: "PATCH", body: JSON.stringify({ plan: "plus", name: "Ana" }) }));
-    expect(res.status).toBe(200);
-    const { profile } = await res.json();
-    expect(profile).toMatchObject({ plan: "plus", canShare: true, name: "Ana" });
-    expect(state.rpcCalls.map((c) => c.name)).toContain("set_my_plan");
-    expect(state.profile).not.toHaveProperty("plan");
-    expect(state.profile).not.toHaveProperty("canShare");
+  it("rejects a plan in PATCH /me and never calls set_my_plan", async () => {
+    const res = await patchMe(req("/api/v1/me", { method: "PATCH", body: JSON.stringify({ plan: "premium", name: "Ana" }) }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.message).toMatch(/plan/);
+    expect(state.rpcCalls.map((c) => c.name)).not.toContain("set_my_plan");
+    expect(state.profile).toBeNull();
   });
 
-  it("rejects a plan the database refuses (e.g. not self-service)", async () => {
-    const res = await patchMe(req("/api/v1/me", { method: "PATCH", body: JSON.stringify({ plan: "lifetime" }) }));
-    expect(res.status).toBe(403);
-    expect(state.plan.id).toBe("starter");
-  });
-
-  it("ignores a plan written straight into profiles.data", async () => {
-    state.profile = { name: "Sneaky", plan: "plus" };
+  it("ignores plan fields written straight into profiles.data", async () => {
+    state.profile = { name: "Sneaky", plan: "premium", bookLimit: 5000, readOnly: false };
+    state.plan = { ...EXPIRED_PLAN };
     const { profile } = await (await getMe(req("/api/v1/me"))).json();
-    expect(profile.plan).toBe("starter");
-    expect(profile.canShare).toBe(false);
+    expect(profile).toMatchObject({ plan: "free", bookLimit: 5, readOnly: true, canShare: false });
   });
 
-  it("refuses to publish a shelf on a plan without sharing", async () => {
+  it("refuses to publish a shelf without sharing, and while read-only", async () => {
+    state.plan = { ...FREE_PLAN, canShare: false };
     const res = await share(req("/api/v1/share", { method: "POST" }));
     expect(res.status).toBe(403);
-    expect((await res.json()).error.message).toMatch(/Plus/);
+    expect((await res.json()).error.code).toBe("forbidden");
+
+    state.plan = { ...EXPIRED_PLAN };
+    const readOnly = await share(req("/api/v1/share", { method: "POST" }));
+    expect(readOnly.status).toBe(403);
+    expect((await readOnly.json()).error.code).toBe("read_only");
+  });
+
+  it("blocks every library write in Read-Only Mode with read_only", async () => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+    state.library = { books: [{ id: "b_1", title: "Kept" }], revision: 1 };
+    state.plan = { ...EXPIRED_PLAN };
+
+    const add = await addBook(req("/api/v1/library/books", { method: "POST", body: JSON.stringify({ book: { title: "Dune" } }) }));
+    expect(add.status).toBe(403);
+    const body = await add.json();
+    expect(body.error.code).toBe("read_only");
+    expect(body.error.message).toMatch(/read-only.*Bookload Premium/);
+
+    const edit = await putBook(
+      req("/api/v1/library/books/b_1", { method: "PUT", body: JSON.stringify({ book: { title: "Edited" } }) }),
+      ctx("b_1"),
+    );
+    expect((await edit.json()).error.code).toBe("read_only");
+    const del = await deleteBook(req("/api/v1/library/books/b_1", { method: "DELETE" }), ctx("b_1"));
+    expect((await del.json()).error.code).toBe("read_only");
+    const replace = await putLibrary(req("/api/v1/library", { method: "PUT", body: JSON.stringify({ books: [], expectedRevision: 1 }) }));
+    expect((await replace.json()).error.code).toBe("read_only");
+
+    expect(state.library).toEqual({ books: [{ id: "b_1", title: "Kept" }], revision: 1 });
+    expect(state.rpcCalls.map((c) => c.name)).not.toContain("save_library_snapshot");
+  });
+
+  it("blocks growth past the plan limit with book_limit_reached, but still allows edits and deletes", async () => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+    const books = Array.from({ length: 6 }, (_, i) => ({ id: `b_${i}`, title: `T${i}` }));
+    state.library = { books, revision: 1 }; // over the Free limit of 5 (e.g. after a refund)
+
+    const add = await addBook(req("/api/v1/library/books", { method: "POST", body: JSON.stringify({ book: { title: "Dune" } }) }));
+    expect(add.status).toBe(403);
+    const body = await add.json();
+    expect(body.error).toEqual({ code: "book_limit_reached", message: "You've reached your plan's limit of 5 books." });
+
+    const edit = await putBook(
+      req("/api/v1/library/books/b_0", { method: "PUT", body: JSON.stringify({ book: { title: "Edited" } }) }),
+      ctx("b_0"),
+    );
+    expect(edit.status).toBe(200);
+    expect((await deleteBook(req("/api/v1/library/books/b_1", { method: "DELETE" }), ctx("b_1"))).status).toBe(200);
   });
 
   it("reports isAdmin on GET /me", async () => {
@@ -204,5 +299,195 @@ describe("API routes", () => {
       last = (await patchMe(req("/api/v1/me", { method: "PATCH", body: JSON.stringify({ name: `n${i}` }) }))).status;
     }
     expect(last).toBe(429);
+  });
+});
+
+describe("billing routes", () => {
+  const USER = "0f8fad5b-d9cb-469f-a165-70867728950e";
+  const WEBHOOK_SECRET = "Bearer whsec-test-value";
+  const future = new Date(Date.now() + 200 * 86_400_000).toISOString();
+
+  function rcResponse(body: unknown, status = 200) {
+    return vi.fn(async () => new Response(JSON.stringify(body), { status }));
+  }
+
+  function webhook(body: unknown, auth: string | null = WEBHOOK_SECRET) {
+    return new Request("http://localhost/api/v1/billing/webhook", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(auth === null ? {} : { Authorization: auth }) },
+      body: JSON.stringify(body),
+    });
+  }
+
+  beforeEach(() => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+    process.env.REVENUECAT_SECRET_API_KEY = "sk_test";
+    process.env.REVENUECAT_WEBHOOK_AUTH = WEBHOOK_SECRET;
+  });
+
+  it("sync reads RevenueCat (never the body) and returns the profile", async () => {
+    const fetchMock = rcResponse({
+      subscriber: {
+        entitlements: { premium: { expires_date: future, product_identifier: "bookload_premium_yearly" } },
+        subscriptions: { bookload_premium_yearly: { expires_date: future, store: "app_store", is_sandbox: true } },
+        non_subscriptions: { bookload_slots_15: [{ id: "rc1", store_transaction_id: "1000001", purchase_date: "2026-12-01T00:00:00Z", store: "app_store" }] },
+      },
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await billingSync(
+      req("/api/v1/billing/sync", { method: "POST", body: JSON.stringify({ subscription: { expiresAt: "2099-01-01" } }) }),
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).profile).toMatchObject({ plan: "free" });
+
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.revenuecat.com/v1/subscribers/user-1");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer sk_test");
+    const apply = state.rpcCalls.find((c) => c.name === "billing_apply_subscription");
+    expect(apply?.args).toMatchObject({ p_user_id: "user-1", p_expires_at: future, p_will_renew: true, p_store: "app_store" });
+    const purchase = state.rpcCalls.find((c) => c.name === "billing_record_purchase");
+    expect(purchase?.args).toMatchObject({ p_transaction_id: "1000001", p_store_product_id: "bookload_slots_15" });
+    expect(purchase?.args).not.toHaveProperty("p_slots");
+  });
+
+  it("sync needs a token, the RevenueCat key, and reports a RevenueCat outage as 502", async () => {
+    expect((await billingSync(req("/api/v1/billing/sync", { method: "POST" }, "bad"))).status).toBe(401);
+
+    delete process.env.REVENUECAT_SECRET_API_KEY;
+    const misconfigured = await billingSync(req("/api/v1/billing/sync", { method: "POST" }));
+    expect((await misconfigured.json()).error.code).toBe("server_misconfigured");
+
+    process.env.REVENUECAT_SECRET_API_KEY = "sk_test";
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.stubGlobal("fetch", rcResponse({ message: "down" }, 503));
+    const down = await billingSync(req("/api/v1/billing/sync", { method: "POST" }));
+    expect(down.status).toBe(502);
+    expect((await down.json()).error.code).toBe("upstream_error");
+
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new DOMException("timed out", "TimeoutError"); }));
+    expect((await billingSync(req("/api/v1/billing/sync", { method: "POST" }))).status).toBe(502);
+    errorLog.mockRestore();
+    expect(state.rpcCalls.map((c) => c.name)).not.toContain("billing_apply_subscription");
+  });
+
+  it("webhook rejects a missing or wrong Authorization header", async () => {
+    const fetchMock = rcResponse({ subscriber: {} });
+    vi.stubGlobal("fetch", fetchMock);
+    state.knownUsers = [USER];
+    const event = { event: { type: "INITIAL_PURCHASE", app_user_id: USER } };
+
+    for (const auth of [null, "", "Bearer wrong", WEBHOOK_SECRET.toLowerCase(), WEBHOOK_SECRET.slice(0, -1), `${WEBHOOK_SECRET}x`]) {
+      const res = await billingWebhook(webhook(event, auth));
+      expect(res.status).toBe(401);
+      expect((await res.json()).error.code).toBe("unauthorized");
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(state.rpcCalls.some((c) => c.name.startsWith("billing_"))).toBe(false);
+  });
+
+  it("webhook refuses everything when REVENUECAT_WEBHOOK_AUTH is unset", async () => {
+    delete process.env.REVENUECAT_WEBHOOK_AUTH;
+    const res = await billingWebhook(webhook({ event: { type: "TEST", app_user_id: USER } }, ""));
+    expect(res.status).toBe(500);
+  });
+
+  it("webhook ignores non-UUID and unknown users with 200, without calling RevenueCat", async () => {
+    const fetchMock = rcResponse({ subscriber: {} });
+    vi.stubGlobal("fetch", fetchMock);
+    for (const id of ["$RCAnonymousID:abc", "../admin", 42, USER]) {
+      const res = await billingWebhook(webhook({ event: { type: "RENEWAL", app_user_id: id } }));
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ ok: true, ignored: true });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("webhook syncs a known user from the REST API, and marks a refunded slot pack", async () => {
+    state.knownUsers = [USER];
+    const fetchMock = rcResponse({ subscriber: { entitlements: {}, subscriptions: {}, non_subscriptions: {} } });
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await billingWebhook(
+      webhook({ event: { type: "CANCELLATION", app_user_id: USER.toUpperCase(), product_id: "bookload_slots_50", transaction_id: "GPA.1234-5678" } }),
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, ignored: false });
+    expect(state.rpcCalls.find((c) => c.name === "billing_mark_refunded")?.args).toEqual({ p_transaction_id: "GPA.1234-5678" });
+    // Sync first, then the refund, so a refund that beats the purchase record still sticks.
+    const names = state.rpcCalls.map((c) => c.name);
+    expect(names.indexOf("billing_apply_subscription")).toBeLessThan(names.indexOf("billing_mark_refunded"));
+    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe(`https://api.revenuecat.com/v1/subscribers/${USER}`);
+  });
+
+  it("webhook does not mark a refund for the Premium subscription product", async () => {
+    state.knownUsers = [USER];
+    vi.stubGlobal("fetch", rcResponse({ subscriber: {} }));
+    await billingWebhook(
+      webhook({ event: { type: "CANCELLATION", app_user_id: USER, product_id: "bookload_premium_yearly", transaction_id: "999" } }),
+    );
+    expect(state.rpcCalls.map((c) => c.name)).not.toContain("billing_mark_refunded");
+  });
+
+  it("webhook falls back to original_app_user_id, then aliases, when app_user_id isn't a UUID", async () => {
+    state.knownUsers = [USER];
+    const fetchMock = rcResponse({ subscriber: {} });
+    vi.stubGlobal("fetch", fetchMock);
+    await billingWebhook(webhook({ event: { type: "RENEWAL", app_user_id: "$RCAnonymousID:1", original_app_user_id: USER } }));
+    await billingWebhook(
+      webhook({ event: { type: "RENEWAL", app_user_id: "$RCAnonymousID:1", aliases: ["$RCAnonymousID:1", 5, USER] } }),
+    );
+    expect(fetchMock.mock.calls.map((c) => (c as unknown as [string])[0])).toEqual([
+      `https://api.revenuecat.com/v1/subscribers/${USER}`,
+      `https://api.revenuecat.com/v1/subscribers/${USER}`,
+    ]);
+  });
+
+  it("sync grants a sandbox subscription but records sandbox slot packs only for allowlisted testers", async () => {
+    const subscriber = {
+      subscriber: {
+        entitlements: { premium: { expires_date: future } },
+        subscriptions: { bookload_premium_yearly: { expires_date: future, store: "app_store", is_sandbox: true } },
+        non_subscriptions: {
+          bookload_slots_50: [{ id: "rc_s", store_transaction_id: "3000000001", purchase_date: future, store: "app_store", is_sandbox: true }],
+        },
+      },
+    };
+    vi.stubGlobal("fetch", rcResponse(subscriber));
+    await billingSync(req("/api/v1/billing/sync", { method: "POST" }));
+    expect(state.rpcCalls.find((c) => c.name === "billing_apply_subscription")?.args).toMatchObject({ p_is_sandbox: true, p_will_renew: true });
+    expect(state.rpcCalls.map((c) => c.name)).not.toContain("billing_record_purchase");
+
+    state.user = { ...(state.user as object), id: USER };
+    process.env.BILLING_SANDBOX_USER_IDS = USER;
+    vi.stubGlobal("fetch", rcResponse(subscriber));
+    await billingSync(req("/api/v1/billing/sync", { method: "POST" }));
+    expect(state.rpcCalls.find((c) => c.name === "billing_record_purchase")?.args).toMatchObject({
+      p_user_id: USER,
+      p_transaction_id: "3000000001",
+      p_is_sandbox: true,
+    });
+    delete process.env.BILLING_SANDBOX_USER_IDS;
+    state.user = { ...(state.user as object), id: "user-1" };
+  });
+
+  it("account deletion needs the service role and then deletes the RevenueCat customer best-effort", async () => {
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const misconfigured = await deleteMe(req("/api/v1/me", { method: "DELETE" }));
+    expect(misconfigured.status).toBe(500);
+    expect((await misconfigured.json()).error.code).toBe("server_misconfigured");
+
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 500 }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await deleteMe(req("/api/v1/me", { method: "DELETE" }))).status).toBe(204);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.revenuecat.com/v1/subscribers/user-1");
+    expect(init.method).toBe("DELETE");
+    errorLog.mockRestore();
+  });
+
+  it("webhook caps the body size", async () => {
+    const big = { event: { type: "TEST", app_user_id: USER, pad: "x".repeat(70 * 1024) } };
+    expect((await billingWebhook(webhook(big))).status).toBe(413);
   });
 });

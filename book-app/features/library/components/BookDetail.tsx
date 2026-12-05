@@ -2,6 +2,7 @@
 import { Pencil, ArrowLeft, Book } from "lucide-react";
 import { C } from "../../../app/components/theme";
 import { FORMATS, OWNERSHIP, READING, fmtDate, statusColor } from "../../shared/shared";
+import { ReadOnlyBanner } from "../../shared/components/PlanNotices";
 import type { BookRecord } from "../../shared/types";
 
 
@@ -14,9 +15,12 @@ interface BookDetailProps {
   onBack: () => void;
   onEdit: () => void;
   onQuickLend: () => void;
+  /** Read-Only Mode: editing is turned off and the reason is shown. */
+  readOnly?: boolean;
+  retentionEndsAt?: string | null;
 }
 
-export function BookDetail({ book, onBack, onEdit, onQuickLend }: BookDetailProps) {
+export function BookDetail({ book, onBack, onEdit, onQuickLend, readOnly = false, retentionEndsAt }: BookDetailProps) {
   const FormatIcon = (book.format && FORMATS[book.format]?.icon) || Book;
   const { color, tint } = statusColor(book);
   const ownership =
@@ -28,7 +32,7 @@ export function BookDetail({ book, onBack, onEdit, onQuickLend }: BookDetailProp
   return (
     <div className="max-w-xl mx-auto pb-10">
       <div className="flex items-center justify-between mb-5">
-        <button onClick={onBack} className="p-2 rounded-full hover:bg-black/5 transition" style={{ color: C.navy }}>
+        <button onClick={onBack} aria-label="Back to library" className="p-2 rounded-full hover:bg-black/5 transition" style={{ color: C.navy }}>
           <ArrowLeft size={20} />
         </button>
       </div>
@@ -57,6 +61,9 @@ export function BookDetail({ book, onBack, onEdit, onQuickLend }: BookDetailProp
         </p>
       )}
 
+      {readOnly ? (
+        <ReadOnlyBanner retentionEndsAt={retentionEndsAt} className="mt-4 mb-5" />
+      ) : (
       <div className="flex gap-2 mt-4 mb-5">
         <button
           onClick={onEdit}
@@ -75,6 +82,7 @@ export function BookDetail({ book, onBack, onEdit, onQuickLend }: BookDetailProp
           </button>
         ) : null}
       </div>
+      )}
 
       <div className="rounded-xl bg-white p-3.5 flex flex-col gap-2.5 text-sm mb-4" style={{ border: `1px solid ${C.tan}` }}>
         <InfoLine

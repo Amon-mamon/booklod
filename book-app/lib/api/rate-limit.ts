@@ -31,6 +31,14 @@ export const RATE_LIMITS = {
   public: { name: "public", limit: 60, windowMs: 60_000 },
   /** Admin API. */
   admin: { name: "admin", limit: 120, windowMs: 60_000 },
+  /** POST /billing/sync, per user: each call hits the RevenueCat REST API. */
+  billingSync: { name: "billing-sync", limit: 10, windowMs: 60_000 },
+  /**
+   * POST /billing/webhook, per IP. RevenueCat sends from a few shared IPs and
+   * can burst during renewals, so this is generous; it mainly slows guessing
+   * of the webhook secret.
+   */
+  webhook: { name: "webhook", limit: 300, windowMs: 60_000 },
 } satisfies Record<string, RateLimitRule>;
 
 function sweep(now: number) {

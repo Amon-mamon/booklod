@@ -1,5 +1,5 @@
-﻿"use client";
-import { useEffect, useState, useRef } from "react";
+"use client";
+import { useState, useRef } from "react";
 import { Loader2, Camera, LogOut, Sparkles, ChevronRight, MessageSquare, HelpCircle, Shield, FileText, ShieldCheck } from "lucide-react";
 import { C } from "../../../app/components/theme";
 import { ConfirmModal } from "../../../app/components/ui/ConfirmModal";
@@ -7,31 +7,36 @@ import { Pill } from "../../../app/components/ui/Pill";
 import { SectionHeading } from "../../../app/components/ui/SectionHeading";
 import { useRouter } from "next/navigation";
 import { DEFAULT_NOTIFICATIONS, compressImageFile } from "../../shared/shared";
-import { loadPlans, publishMyShelf, unpublishMyShelf, type PublicPlan } from "../data/profile-repository";
+import { publishMyShelf, unpublishMyShelf, type ProfilePatch } from "../data/profile-repository";
 import { NavRow, ToggleRow } from "../components/ProfileControls";
 import { FeedbackModal, HelpModal } from "../components/SupportModals";
 import { DeleteAccountModal } from "../components/AccountModals";
-import { UpgradePlusModal, CancelPlusModal } from "../components/SubscriptionModals";
+import { PlanCard } from "../components/PlanCard";
 import { ViewSharedShelfModal } from "../components/SharedShelfModal";
-import { getErrorMessage, type BooklodProfile } from "../../shared/types";
+import { getErrorMessage, type BookloadProfile } from "../../shared/types";
 import type { ToastMessage } from "../../shared/types";
 
 interface ProfilePageProps {
-  profile: BooklodProfile | null;
+  profile: BookloadProfile | null;
+  bookCount: number;
   isAdmin?: boolean;
   supportEmail?: string;
   onSignOut: () => Promise<void>;
-  onUpdateProfile: (profile: Partial<BooklodProfile>) => Promise<void>;
+  onUpdateProfile: (patch: ProfilePatch) => Promise<void>;
+  /** Takes a profile the API returned (sharing on/off). */
+  onProfileChanged: (profile: BookloadProfile) => void;
   onDeleteAccount: () => Promise<void>;
   showToast: (message: string, type?: ToastMessage["type"]) => void;
 }
 
 export function ProfilePage({
   profile,
+  bookCount,
   isAdmin = false,
   supportEmail = "",
   onSignOut,
   onUpdateProfile,
+  onProfileChanged,
   onDeleteAccount,
   showToast,
 }: ProfilePageProps) {
@@ -42,34 +47,17 @@ export function ProfilePage({
   const [showHelp, setShowHelp] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
-  const [showUpgrade, setShowUpgrade] = useState(false);
-  const [showCancelPlus, setShowCancelPlus] = useState(false);
   const [showViewShared, setShowViewShared] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [plusPlan, setPlusPlan] = useState<PublicPlan | undefined>(undefined);
-
-  // Prices and features come from the plans table so an admin can change them.
-  useEffect(() => {
-    let active = true;
-    loadPlans()
-      .then((plans) => {
-        const sharePlans = plans.filter((p) => p.kind === "plan" && p.canShare && p.selfService);
-        if (active) setPlusPlan(sharePlans.find((p) => p.billingInterval === "month") ?? sharePlans[0]);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, []);
 
   if (!profile) return null;
-  const activeProfile: BooklodProfile = profile;
+  const activeProfile: BookloadProfile = profile;
   const notif = activeProfile.notifications || DEFAULT_NOTIFICATIONS;
-  const isPlus = activeProfile.canShare ?? activeProfile.plan === "plus";
+  const canShare = activeProfile.canShare === true;
 
   async function handlePhotoFile(file: File | null | undefined) {
     if (!file) return;
@@ -96,11 +84,11 @@ export function ProfilePage({
       setEditingName(false);
       showToast(trimmed ? "Name updated" : "Name cleared");
     } catch (error: unknown) {
-      showToast(getErrorMessage(error, "Unable to update your activeProfile."), "error");
+      showToast(getErrorMessage(error, "Unable to update your profile."), "error");
     }
   }
 
-  async function toggleNotif(key: keyof BooklodProfile["notifications"]) {
+  async function toggleNotif(key: keyof BookloadProfile["notifications"]) {
     try {
       await onUpdateProfile({ notifications: { ...notif, [key]: !notif[key] } });
     } catch (error: unknown) {
@@ -108,35 +96,14 @@ export function ProfilePage({
     }
   }
 
-  async function handleUpgradeConfirm() {
-    try {
-      await onUpdateProfile({ plan: plusPlan?.id ?? "plus" });
-      showToast("Welcome to Booklod Plus!");
-    } catch (error: unknown) {
-      showToast(getErrorMessage(error, "Unable to update your plan."), "error");
-    }
-  }
-
-  async function handleCancelPlusConfirm() {
-    try {
-      // set_my_plan unpublishes the shelf when the new plan can't share.
-      await onUpdateProfile({ plan: "starter" });
-      showToast("Plus canceled — you're back on Starter");
-    } catch (error: unknown) {
-      showToast(getErrorMessage(error, "Unable to update your plan."), "error");
-    }
-  }
-
   async function handleToggleShare() {
     setSharing(true);
     try {
       if (!activeProfile.shareEnabled) {
-        const code = await publishMyShelf();
-        await onUpdateProfile({ shareEnabled: true, shareCode: code });
+        onProfileChanged(await publishMyShelf());
         showToast("Shelf sharing turned on");
       } else {
-        await unpublishMyShelf();
-        await onUpdateProfile({ shareEnabled: false });
+        onProfileChanged(await unpublishMyShelf());
         showToast("Shelf sharing turned off");
       }
     } catch (error: unknown) {
@@ -150,7 +117,7 @@ export function ProfilePage({
     if (!activeProfile.shareCode) return;
     setSharing(true);
     try {
-      await publishMyShelf();
+      onProfileChanged(await publishMyShelf());
       showToast("Shared shelf refreshed");
     } catch (error: unknown) {
       showToast(getErrorMessage(error, "Unable to refresh your shared shelf."), "error");
@@ -224,28 +191,29 @@ export function ProfilePage({
       {photoError && <p className="text-xs mb-3" style={{ color: "#B23A3A" }}>{photoError}</p>}
 
       <SectionHeading>Plan</SectionHeading>
-      {isPlus ? (
-        <div className="rounded-2xl overflow-hidden mb-5" style={{ border: `1px solid ${C.tan}` }}>
-          <div className="px-4 py-3.5 flex items-center justify-between" style={{ background: C.orangeT, borderBottom: `1px solid ${C.tan}` }}>
-            <span className="text-sm font-semibold flex items-center gap-1.5" style={{ color: C.orange }}>
-              <Sparkles size={14} /> {activeProfile.planName || "Booklod Plus"}
-            </span>
-            <button onClick={() => setShowCancelPlus(true)} className="text-xs font-medium" style={{ color: C.muted }}>
-              Manage
-            </button>
-          </div>
-          <div className="px-4 py-3.5" style={{ borderBottom: `1px solid ${C.tan}` }}>
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-sm" style={{ color: C.navy }}>Share Your Shelf</p>
-                <p className="text-xs mt-0.5" style={{ color: C.muted }}>
-                  Invite-only — only people you give the code to can view it.
-                </p>
-              </div>
+      <PlanCard profile={activeProfile} bookCount={bookCount} />
+
+      <SectionHeading>Share Your Shelf</SectionHeading>
+      <div className="rounded-2xl bg-white overflow-hidden mb-5" style={{ border: `1px solid ${C.tan}` }}>
+        <div className="px-4 py-3.5" style={{ borderBottom: `1px solid ${C.tan}` }}>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-sm flex items-center gap-1.5" style={{ color: C.navy }}>
+                <Sparkles size={14} style={{ color: C.orange }} aria-hidden /> Share Your Shelf
+              </p>
+              <p className="text-xs mt-0.5" style={{ color: C.muted }}>
+                {canShare
+                  ? "Invite-only. Only people you give the code to can view it."
+                  : "Sharing is off while your library is read-only. Get Bookload Premium in the Bookload app to share again."}
+              </p>
+            </div>
+            {canShare && (
               <button
                 onClick={handleToggleShare}
                 disabled={sharing}
-                aria-pressed={activeProfile.shareEnabled}
+                role="switch"
+                aria-checked={activeProfile.shareEnabled}
+                aria-label="Share Your Shelf"
                 className="relative flex-shrink-0 w-11 h-6 rounded-full transition disabled:opacity-60"
                 style={{ background: activeProfile.shareEnabled ? C.green : C.tan }}
               >
@@ -254,59 +222,30 @@ export function ProfilePage({
                   style={{ transform: activeProfile.shareEnabled ? "translateX(20px)" : "translateX(0)" }}
                 />
               </button>
-            </div>
-            {activeProfile.shareEnabled && activeProfile.shareCode && (
-              <div className="mt-3 rounded-xl px-3 py-2.5 flex items-center justify-between gap-3" style={{ background: C.cream }}>
-                <span className="min-w-0 flex-1 break-all text-sm font-bold tracking-wider" style={{ color: C.navy }}>{activeProfile.shareCode}</span>
-                <div className="flex items-center gap-3">
-                  <button onClick={handleRefreshShare} disabled={sharing} className="text-xs font-medium" style={{ color: C.green }}>
-                    {sharing ? "…" : "Refresh"}
-                  </button>
-                  <button onClick={copyCode} className="text-xs font-medium" style={{ color: C.green }}>
-                    {copied ? "Copied!" : "Copy"}
-                  </button>
-                </div>
-              </div>
             )}
           </div>
-          <button
-            onClick={() => setShowViewShared(true)}
-            className="w-full flex items-center justify-between px-4 py-3 text-left"
-          >
-            <span className="text-sm" style={{ color: C.navy }}>View a Shared Shelf</span>
-            <ChevronRight size={14} style={{ color: C.muted }} />
-          </button>
+          {canShare && activeProfile.shareEnabled && activeProfile.shareCode && (
+            <div className="mt-3 rounded-xl px-3 py-2.5 flex items-center justify-between gap-3" style={{ background: C.cream }}>
+              <span className="min-w-0 flex-1 break-all text-sm font-bold tracking-wider" style={{ color: C.navy }}>{activeProfile.shareCode}</span>
+              <div className="flex items-center gap-3">
+                <button onClick={handleRefreshShare} disabled={sharing} className="text-xs font-medium" style={{ color: C.green }}>
+                  {sharing ? "…" : "Refresh"}
+                </button>
+                <button onClick={copyCode} className="text-xs font-medium" style={{ color: C.green }}>
+                  {copied ? "Copied!" : "Copy"}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
-      ) : (
-        <div className="rounded-2xl bg-white overflow-hidden mb-5" style={{ border: `1px solid ${C.tan}` }}>
-          <div className="px-4 py-3.5" style={{ borderBottom: `1px solid ${C.tan}` }}>
-            <span
-              className="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold"
-              style={{ background: C.navyT, color: C.navy }}
-            >
-              {activeProfile.planName || "Starter"} plan
-            </span>
-            <p className="text-xs mt-2" style={{ color: C.muted }}>
-              20 book slots, purchased once. Upgrade to Plus for unlimited slots, cross-device
-              cover sync, full digest export, and shelf sharing.
-            </p>
-            <button
-              onClick={() => setShowUpgrade(true)}
-              className="mt-3 rounded-full px-4 py-2 text-xs font-semibold text-white"
-              style={{ background: C.orange }}
-            >
-              Upgrade to Plus
-            </button>
-          </div>
-          <button
-            onClick={() => setShowViewShared(true)}
-            className="w-full flex items-center justify-between px-4 py-3 text-left"
-          >
-            <span className="text-sm" style={{ color: C.navy }}>View a Shared Shelf</span>
-            <ChevronRight size={14} style={{ color: C.muted }} />
-          </button>
-        </div>
-      )}
+        <button
+          onClick={() => setShowViewShared(true)}
+          className="w-full flex items-center justify-between px-4 py-3 text-left"
+        >
+          <span className="text-sm" style={{ color: C.navy }}>View a Shared Shelf</span>
+          <ChevronRight size={14} style={{ color: C.muted }} />
+        </button>
+      </div>
 
       <div className="mt-3">
         <SectionHeading>Profile</SectionHeading>
@@ -400,7 +339,7 @@ export function ProfilePage({
         <SectionHeading>About</SectionHeading>
         <div className="rounded-2xl bg-white overflow-hidden mb-5" style={{ border: `1px solid ${C.tan}` }}>
           <NavRow icon={Shield} label="Privacy Policy" onClick={() => router.push("/privacy")} />
-          <NavRow icon={FileText} label="Terms of Service" onClick={() => router.push("/terms")} last />
+          <NavRow icon={FileText} label="Terms & Conditions" onClick={() => router.push("/terms")} last />
         </div>
 
         {isAdmin && (
@@ -414,15 +353,13 @@ export function ProfilePage({
 
         <SectionHeading>Account</SectionHeading>
         <div className="rounded-2xl bg-white overflow-hidden mb-5" style={{ border: `1px solid ${C.tan}` }}>
-          <NavRow label="Delete Booklod Data" onClick={() => setShowDelete(true)} danger />
+          <NavRow label="Delete Account" onClick={() => setShowDelete(true)} danger />
           <NavRow icon={LogOut} label="Sign Out" onClick={() => setShowSignOutConfirm(true)} last />
         </div>
       </div>
 
       {showFeedback && <FeedbackModal onClose={() => setShowFeedback(false)} />}
       {showHelp && <HelpModal onClose={() => setShowHelp(false)} supportEmail={supportEmail} />}
-      {showUpgrade && <UpgradePlusModal onClose={() => setShowUpgrade(false)} onConfirm={handleUpgradeConfirm} plan={plusPlan} />}
-      {showCancelPlus && <CancelPlusModal onClose={() => setShowCancelPlus(false)} onConfirm={handleCancelPlusConfirm} />}
       {showViewShared && <ViewSharedShelfModal onClose={() => setShowViewShared(false)} />}
       {showDelete && (
         <DeleteAccountModal
@@ -432,7 +369,7 @@ export function ProfilePage({
       )}
       {showSignOutConfirm && (
         <ConfirmModal
-          title="Sign out of Booklod?"
+          title="Sign out of Bookload?"
           body="Your books and settings stay saved — you can sign back in anytime."
           confirmLabel="Sign Out"
           onConfirm={onSignOut}

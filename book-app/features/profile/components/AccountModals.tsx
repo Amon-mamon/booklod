@@ -21,7 +21,7 @@ export function DeleteAccountModal({ onClose, onConfirm }: ConfirmActionModalPro
     try {
       await onConfirm();
     } catch (error: unknown) {
-      setDeleteError(getErrorMessage(error, "Unable to delete your Booklod data."));
+      setDeleteError(getErrorMessage(error, "Unable to delete your Bookload account."));
       setDeleting(false);
     }
   }
@@ -39,13 +39,15 @@ export function DeleteAccountModal({ onClose, onConfirm }: ConfirmActionModalPro
         {step === 1 ? (
           <>
             <h3 className="text-base font-semibold mb-2" style={{ color: C.navy }}>
-              Delete your Booklod data?
+              Delete your Bookload account?
             </h3>
             <p className="text-sm leading-relaxed" style={{ color: C.muted }}>
-              This permanently deletes your Booklod profile, library, and shared shelves. This action cannot be undone.
+              This permanently deletes your Bookload account, profile, library, and shared shelf. Permanent Library
+              Expansions bought on this account can&apos;t be recovered. This action cannot be undone.
             </p>
-            <p className="text-xs mt-3" style={{ color: C.muted }}>
-              Your Supabase sign-in account is not deleted. You can sign in again later with an empty library.
+            <p role="note" className="text-xs mt-3 rounded-lg px-3 py-2 leading-relaxed" style={{ background: C.orangeT, color: C.navy }}>
+              <strong>Deleting your account does not cancel your subscription.</strong> If you have Bookload Premium,
+              cancel it separately in your App Store or Google Play account settings.
             </p>
             <div className="flex gap-2 mt-5">
               <button onClick={onClose} className="flex-1 rounded-xl border py-2.5 text-sm font-medium" style={{ borderColor: C.tan, color: C.navy }}>
@@ -56,7 +58,7 @@ export function DeleteAccountModal({ onClose, onConfirm }: ConfirmActionModalPro
                 className="flex-1 rounded-xl py-2.5 text-sm font-semibold text-white"
                 style={{ background: "#B23A3A" }}
               >
-                Delete My Data
+                Delete Account
               </button>
             </div>
           </>
@@ -66,7 +68,8 @@ export function DeleteAccountModal({ onClose, onConfirm }: ConfirmActionModalPro
               Confirm permanent deletion
             </h3>
             <p className="text-sm leading-relaxed mb-3" style={{ color: C.muted }}>
-              Type DELETE below to permanently erase your Booklod data.
+              Type DELETE below to permanently delete your Bookload account. Remember to cancel any App Store or
+              Google Play subscription separately.
             </p>
             <input
               autoFocus

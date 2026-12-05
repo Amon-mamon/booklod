@@ -44,11 +44,16 @@ export interface AdminPlan {
   billingInterval: "one_time" | "month" | "year";
   bookLimit: number | null;
   canShare: boolean;
+  /** Legacy demo self-upgrade flag; the API keeps it false. */
   selfService: boolean;
   isActive: boolean;
   sortOrder: number;
   features: string[];
   kind: "plan" | "addon";
+  /** Permanent slots an add-on adds (null for plans). */
+  slots: number | null;
+  /** App Store / Google Play product id (same on both stores). */
+  storeProductId: string | null;
   subscriberCount: number;
 }
 

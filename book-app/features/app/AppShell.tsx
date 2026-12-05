@@ -8,32 +8,38 @@ import { C } from "../../app/components/theme";
 import { ConfirmModal } from "../../app/components/ui/ConfirmModal";
 import { LogoMark } from "../../app/components/ui/LogoMark";
 import { Toast } from "../../app/components/ui/Toast";
-import { DEFAULT_NOTIFICATIONS } from "../shared/shared";
 import { createBook, loadBooks, removeBook, updateBook } from "../library/data/library-repository";
 import {
-  applyPlan,
-  checkIsAdmin,
   deleteAccount,
-  loadMyPlan,
-  loadProfile,
+  loadMe,
   loadSettings,
-  saveProfile,
-  setMyPlan,
+  updateMyProfile,
   type AppSettings,
+  type ProfilePatch,
 } from "../profile/data/profile-repository";
 import { useAuth } from "../auth/useAuth";
-import { getErrorMessage, type BooklodProfile, type BookRecord, type ToastMessage } from "../shared/types";
+import { planLimitCode } from "../shared/api-client";
+import { atBookLimit } from "../shared/plan";
+import { UpgradePromptModal, type UpgradePrompt } from "../shared/components/PlanNotices";
+import { getErrorMessage, type BookloadProfile, type BookRecord, type ToastMessage } from "../shared/types";
 
 interface AppData {
   userId: string;
   books: BookRecord[];
-  profile: BooklodProfile;
+  profile: BookloadProfile;
   isAdmin: boolean;
   settings: AppSettings | null;
   showToast: (message: string, type?: ToastMessage["type"]) => void;
   saveBook: (book: BookRecord) => Promise<void>;
   requestDeleteBook: (id: string) => void;
-  updateProfile: (patch: Partial<BooklodProfile>) => Promise<void>;
+  /** Opens the add-book form, or the upgrade prompt when the plan doesn't allow another book. */
+  requestAddBook: () => void;
+  /** True when the library can take another book (not read-only, under the limit). */
+  canAddBook: boolean;
+  showUpgradePrompt: (prompt: UpgradePrompt) => void;
+  updateProfile: (patch: ProfilePatch) => Promise<void>;
+  /** Replaces the profile with one the API returned (e.g. after sharing changes). */
+  setServerProfile: (profile: BookloadProfile) => void;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
 }
@@ -52,9 +58,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { user, authReady, authError, setAuthError, signOut } = useAuth();
   const [books, setBooks] = useState<BookRecord[]>([]);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
-  const [profile, setProfile] = useState<BooklodProfile | null>(null);
+  const [profile, setProfile] = useState<BookloadProfile | null>(null);
   // Latest profile for callbacks, so quick successive edits don't build on stale state.
-  const profileRef = useRef<BooklodProfile | null>(null);
+  const profileRef = useRef<BookloadProfile | null>(null);
   useEffect(() => {
     profileRef.current = profile;
   }, [profile]);
@@ -62,6 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [settings, setSettings] = useState<AppSettings | null>(null);
+  const [upgradePrompt, setUpgradePrompt] = useState<UpgradePrompt | null>(null);
   // Set while signing out / deleting, so the guard sends the user home instead of to /signin.
   const leaving = useRef(false);
   const loading = !authReady || Boolean(user && loadedUserId !== user.id);
@@ -91,41 +98,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     let active = true;
 
     (async () => {
-      const [savedLibrary, savedProfile, plan, admin] = await Promise.all([
-        loadBooks(user.id),
-        loadProfile(user.id),
-        loadMyPlan(),
-        checkIsAdmin(),
-      ]);
-      const metadata = user.user_metadata || {};
-      const provider = user.app_metadata?.provider || "email";
-      const defaultProfile = {
-        name: metadata.full_name || metadata.name || user.email?.split("@")[0] || "Booklod Reader",
-        email: user.email || "",
-        provider: provider === "google" ? "Google" : provider === "apple" ? "Apple" : "Email",
-        avatarInitial: (metadata.full_name || metadata.name || user.email || "B")[0].toUpperCase(),
-        photoUrl: metadata.avatar_url || "",
-        notifications: DEFAULT_NOTIFICATIONS,
-        plan: "starter",
-        shareEnabled: false,
-        shareCode: "",
-      } satisfies BooklodProfile;
-      const nextProfile = applyPlan(
-        savedProfile ? { ...defaultProfile, ...savedProfile } : defaultProfile,
-        plan,
-      );
-
-      if (!savedProfile) await saveProfile(user.id, nextProfile);
+      // The API creates the default profile on first call and adds the plan fields.
+      const [savedLibrary, me] = await Promise.all([loadBooks(user.id), loadMe()]);
       if (active) {
         setBooks(savedLibrary.books);
-        setProfile(nextProfile);
-        setIsAdmin(admin);
+        setProfile(me.profile);
+        setIsAdmin(me.isAdmin);
         setLoadedUserId(user.id);
         setAuthError("");
       }
     })().catch((error: unknown) => {
       if (active) {
-        setAuthError(getErrorMessage(error, "Unable to load your Booklod data."));
+        setAuthError(getErrorMessage(error, "Unable to load your Bookload data."));
         setBooks([]);
         setProfile(null);
         setLoadedUserId(user.id);
@@ -156,37 +140,63 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [signOut, resetData, showToast]);
 
   const handleDeleteAccount = useCallback(async () => {
-    if (!user) throw new Error("You must be signed in to delete your Booklod data.");
+    if (!user) throw new Error("You must be signed in to delete your Bookload account.");
     await deleteAccount();
     leaving.current = true;
     await signOut();
     resetData();
   }, [user, signOut, resetData]);
 
+  const setServerProfile = useCallback((next: BookloadProfile) => {
+    profileRef.current = next;
+    setProfile(next);
+  }, []);
+
   const updateProfile = useCallback(
-    async (patch: Partial<BooklodProfile>) => {
-      const current = profileRef.current;
-      if (!user || !current) throw new Error("You must be signed in to update your profile.");
-      const { plan: planId, planName: _planName, canShare: _canShare, ...fields } = patch;
-      void _planName;
-      void _canShare;
-      let next: BooklodProfile = { ...current, ...fields };
-      // Plan changes go through set_my_plan(); the database decides what's allowed
-      // and turns sharing off when the new plan doesn't include it.
-      if (planId !== undefined && planId !== current.plan) {
-        const plan = await setMyPlan(planId);
-        next = applyPlan(next, plan);
-        if (!plan.canShare) next.shareEnabled = false;
-      }
-      const { shareEnabled: _se, shareCode: _sc, ...savable } = fields;
-      void _se;
-      void _sc;
-      if (Object.keys(savable).length > 0) await saveProfile(user.id, next);
-      profileRef.current = next;
-      setProfile(next);
+    async (patch: ProfilePatch) => {
+      if (!user || !profileRef.current) throw new Error("You must be signed in to update your profile.");
+      setServerProfile(await updateMyProfile(patch));
     },
-    [user],
+    [user, setServerProfile],
   );
+
+  // After the API refuses a write because of the plan, the local profile is
+  // stale (e.g. access just ended): reload it so the UI shows the right state.
+  const handlePlanError = useCallback(
+    (error: unknown): boolean => {
+      const code = planLimitCode(error);
+      if (!code) return false;
+      setUpgradePrompt({ code, message: getErrorMessage(error, ""), plan: profileRef.current?.plan });
+      loadMe()
+        .then((me) => setServerProfile(me.profile))
+        .catch(() => undefined);
+      return true;
+    },
+    [setServerProfile],
+  );
+
+  const canAddBook = Boolean(profile && !profile.readOnly && !atBookLimit(profile, books.length));
+
+  const requestAddBook = useCallback(() => {
+    const current = profileRef.current;
+    if (current?.readOnly) {
+      setUpgradePrompt({ code: "read_only", plan: current.plan });
+    } else if (current && atBookLimit(current, books.length)) {
+      setUpgradePrompt({
+        code: "book_limit_reached",
+        message: `You've reached your plan's limit of ${current.bookLimit} books.`,
+        plan: current.plan,
+      });
+    } else {
+      router.push("/app/library/new");
+    }
+  }, [books.length, router]);
+
+  const requestDeleteBook = useCallback((id: string) => {
+    const current = profileRef.current;
+    if (current?.readOnly) setUpgradePrompt({ code: "read_only", plan: current.plan });
+    else setPendingDeleteId(id);
+  }, []);
 
   // The form stays open until the API accepts the book, so a rejected save loses nothing.
   const saveBook = useCallback(
@@ -198,10 +208,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         router.replace(`/app/library/${encodeURIComponent(saved.id)}`);
         showToast(exists ? "Book updated" : "Book added to your library");
       } catch (error: unknown) {
-        showToast(getErrorMessage(error, "Unable to save this book."), "error");
+        if (!handlePlanError(error)) showToast(getErrorMessage(error, "Unable to save this book."), "error");
       }
     },
-    [books, router, showToast],
+    [books, router, showToast, handlePlanError],
   );
 
   async function confirmDeleteBook() {
@@ -214,7 +224,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       router.replace("/app/library");
       showToast("Book deleted");
     } catch (error: unknown) {
-      showToast(getErrorMessage(error, "Unable to delete this book."), "error");
+      if (!handlePlanError(error)) showToast(getErrorMessage(error, "Unable to delete this book."), "error");
     }
   }
 
@@ -231,7 +241,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div style={{ background: C.cream, fontFamily: "'Poppins', sans-serif" }} className="w-full min-h-full px-4 py-24">
         <div className="max-w-sm mx-auto text-center">
           <p role="alert" className="text-sm rounded-lg px-3 py-2" style={{ background: "#FDECEC", color: "#B23A3A" }}>
-            {authError || "Unable to load your Booklod data."}
+            {authError || "Unable to load your Bookload data."}
           </p>
           <div className="mt-5 flex justify-center gap-3">
             <button onClick={() => window.location.reload()} className="rounded-full px-5 py-2 text-sm font-semibold text-white" style={{ background: C.orange }}>
@@ -266,8 +276,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         settings,
         showToast,
         saveBook,
-        requestDeleteBook: setPendingDeleteId,
+        requestDeleteBook,
+        requestAddBook,
+        canAddBook,
+        showUpgradePrompt: setUpgradePrompt,
         updateProfile,
+        setServerProfile,
         signOut: handleSignOut,
         deleteAccount: handleDeleteAccount,
       }}
@@ -278,7 +292,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <LogoMark size={30} />
             <h1 className="text-lg font-bold leading-none" style={{ color: C.navy }}>
               Book<span style={{ color: C.green }}>l</span>
-              <span style={{ color: C.orange }}>od</span>
+              <span style={{ color: C.orange }}>oad</span>
             </h1>
           </button>
         </div>
@@ -304,9 +318,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               <TabButton active={tab === "digest"} icon={BarChart2} label="Digest" onClick={() => router.push("/app/digest")} />
               <div className="flex-1 flex justify-center">
                 <button
-                  onClick={() => router.push("/app/library/new")}
-                  aria-label="Add book"
-                  title="Add book"
+                  onClick={requestAddBook}
+                  aria-label={profile.readOnly ? "Add book (your library is read-only)" : "Add book"}
+                  title={profile.readOnly ? "Your library is read-only" : "Add book"}
                   className="-mt-8 w-14 h-14 rounded-full flex items-center justify-center text-white shadow-lg border-4 transition active:scale-95"
                   style={{ background: C.orange, borderColor: C.cream }}
                 >
@@ -330,6 +344,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             onClose={() => setPendingDeleteId(null)}
           />
         )}
+        {upgradePrompt && <UpgradePromptModal prompt={upgradePrompt} onClose={() => setUpgradePrompt(null)} />}
         <Toast toast={toast} onDismiss={() => setToast(null)} />
       </div>
     </AppContext.Provider>

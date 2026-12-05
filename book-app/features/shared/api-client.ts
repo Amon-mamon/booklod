@@ -1,22 +1,60 @@
 import { getSupabaseClient } from "../../lib/supabase/client";
 
-/** Calls this app's /api/v1 with the signed-in user's access token. */
-export async function apiFetch<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
-  const { data } = await getSupabaseClient().auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) throw new Error("Your session has expired. Please sign in again.");
+/**
+ * Error thrown for a failed /api/v1 call. It is still an `Error` whose
+ * `message` is the API's `error.message`, so existing callers keep working;
+ * `status` and `code` let the UI branch (e.g. "read_only", "book_limit_reached").
+ */
+export class ApiRequestError extends Error {
+  readonly status: number;
+  readonly code: string;
 
+  constructor(message: string, status: number, code: string) {
+    super(message);
+    this.name = "ApiRequestError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+/** Error codes that mean "the plan doesn't allow this": show the upgrade prompt. */
+export const PLAN_LIMIT_CODES = ["read_only", "book_limit_reached"] as const;
+export type PlanLimitCode = (typeof PLAN_LIMIT_CODES)[number];
+
+export function planLimitCode(error: unknown): PlanLimitCode | null {
+  if (!(error instanceof ApiRequestError)) return null;
+  return (PLAN_LIMIT_CODES as readonly string[]).includes(error.code) ? (error.code as PlanLimitCode) : null;
+}
+
+async function send<T>(path: string, init: RequestInit, token: string | null): Promise<T> {
   const response = await fetch(path, {
     ...init,
     headers: {
       ...(init.body ? { "Content-Type": "application/json" } : {}),
       ...(init.headers || {}),
-      Authorization: `Bearer ${token}`,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
   if (response.status === 204) return undefined as T;
 
-  const body = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
-  if (!response.ok) throw new Error(body?.error?.message || `Request failed (${response.status}).`);
+  const body = (await response.json().catch(() => null)) as { error?: { message?: unknown; code?: unknown } } | null;
+  if (!response.ok) {
+    const message = typeof body?.error?.message === "string" && body.error.message ? body.error.message : `Request failed (${response.status}).`;
+    const code = typeof body?.error?.code === "string" ? body.error.code : "unknown";
+    throw new ApiRequestError(message, response.status, code);
+  }
   return body as T;
+}
+
+/** Calls this app's /api/v1 with the signed-in user's access token. */
+export async function apiFetch<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
+  const { data } = await getSupabaseClient().auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new ApiRequestError("Your session has expired. Please sign in again.", 401, "unauthorized");
+  return send<T>(path, init, token);
+}
+
+/** Calls a public /api/v1 endpoint (plans, settings) without a session. */
+export async function publicApiFetch<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
+  return send<T>(path, init, null);
 }

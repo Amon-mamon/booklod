@@ -4,7 +4,7 @@ import { publishShelf, stopSharing } from "../../../../lib/api/services/profile"
 
 export const OPTIONS = options;
 
-/** POST /api/v1/share — turn on sharing, or refresh the published snapshot. Plus only. */
+/** POST /api/v1/share — turn on sharing, or refresh the published snapshot. Not while read-only. */
 export const POST = handler(async (request: Request) => {
   const { user, supabase } = await requireUserForWrite(request);
   const profile = await publishShelf(supabase, user);
