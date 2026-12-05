@@ -41,3 +41,11 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 *.md
+
+# Docs and agent instructions are tracked (to-do.md and other notes stay ignored)
+!CLAUDE.md
+!AGENTS.md
+!docs/
+!docs/**/*.md
+!.claude/agents/
+!.claude/agents/*.md
