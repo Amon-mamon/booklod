@@ -1,0 +1,61 @@
+# Database migrations
+
+The database is built from the files in [`migrations/`](migrations/), **in filename order**. Each file is one part. Nothing else is the source of truth (the old single `schema.sql` was split into these files on 5 Dec 2026; its history is in git).
+
+| # | File | What it does |
+|---|---|---|
+| 1 | `20261101000000_core_tables.sql` | `profiles`, `libraries`, `shared_shelves`, RLS policies, `get_shared_shelf` |
+| 2 | `20261107000001_plans_subscriptions_admins.sql` | `plans`, `subscriptions`, `admins` tables and policies |
+| 3 | `20261107000002_helper_functions.sql` | `is_admin`, `plan_for_user` (v1), `my_plan`, sharing RPCs, `save_library_snapshot` (v1) |
+| 4 | `20261107000003_rate_limits.sql` | `rate_limits` table + `rate_limit_hit` |
+| 5 | `20261107000004_admin_list_users.sql` | `admin_list_users` (v1) |
+| 6 | `20261107000005_catalogue_and_settings.sql` | plan `features`/`kind`, add-ons, `app_settings` |
+| 7 | `20261107000006_review_fixes.sql` | shelf hidden when the owner's plan can't share |
+| 8 | `20261205000001_plans_v2_catalogue.sql` | **Plans v2:** Free / Premium / slot packs, **deletes the old plans and their subscriptions**, subscription columns |
+| 9 | `20261205000002_store_purchases.sql` | `store_purchases` table + RLS; revokes direct `delete` on `libraries` |
+| 10 | `20261205000003_plan_for_user_v2.sql` | entitlement rules (Free period, Premium, slots, Read-Only); drops `set_my_plan` |
+| 11 | `20261205000004_sharing_read_only.sql` | sharing blocked while read-only |
+| 12 | `20261205000005_library_writes.sql` | `save_library_snapshot` v2 (Read-Only + book limit) |
+| 13 | `20261205000006_admin_list_users_v2.sql` | admin user list with the new plan fields |
+| 14 | `20261205000007_billing_functions.sql` | `billing_*` functions used by the RevenueCat sync (service role only) |
+| 15 | `20261205000008_pricing_footnote.sql` | new pricing footnote text |
+| 16 | `20261205000009_service_role_grants.sql` | gives the server key (service role) table access; this project was created without Supabase's default grants |
+
+Files 1–7 are what your Supabase project already has. Files 8–15 are the pricing and in-app purchase update. File 16 fixes server table access.
+
+## Applying them
+
+### Option A: Supabase CLI (recommended)
+
+One-time setup, from `book-app/`:
+```bash
+npm install -g supabase            # or: brew install supabase/tap/supabase
+supabase init                      # creates supabase/config.toml; keep the existing migrations/ folder
+supabase login
+supabase link --project-ref <your-project-ref>   # Project Settings → General
+```
+
+Your project already has files 1–7 (they were run by hand in the SQL editor), but the CLI doesn't know that yet. Mark them as applied **once**, so it doesn't try to run them again:
+```bash
+supabase migration repair --status applied 20261101000000 20261107000001 20261107000002 20261107000003 20261107000004 20261107000005 20261107000006
+```
+
+Then, every time:
+```bash
+supabase migration list    # shows which files are applied on the remote
+supabase db push           # applies only the new ones, in order
+```
+
+### Option B: SQL editor (no CLI)
+Open each new file in order (8 → 15), paste it into **Supabase → SQL Editor**, run it, and check for errors before the next one.
+
+### Try it on a test project first
+Files 8–15 delete the old plans and their subscriptions (test data) and rewrite several functions. Run them on a separate Supabase test project (or `supabase start` locally, which needs Docker) before production.
+
+## Adding a new migration
+```bash
+supabase migration new short_description    # creates migrations/<timestamp>_short_description.sql
+```
+- **Never edit a file that has already been applied** to production. Add a new file instead.
+- Keep each file safe to re-run where possible (`if not exists`, `drop policy if exists` before `create policy`, `create or replace function`).
+- Every new table: `enable row level security` plus explicit policies. `security definer` functions: `set search_path = ''`, check the caller, revoke `execute` from `public`/`anon` unless intended.
