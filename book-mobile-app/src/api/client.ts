@@ -28,7 +28,7 @@ async function accessToken(): Promise<string> {
   return token;
 }
 
-/** Thin fetch wrapper for the Booklod API (book-app/app/api/v1). */
+/** Thin fetch wrapper for the Bookload API (book-app/app/api/v1). */
 export async function apiRequest<T>(method: Method, path: string, options: RequestOptions = {}): Promise<T> {
   const { body, auth = true, query } = options;
   const url = new URL(`${env.apiUrl}/api/v1${path}`);
@@ -48,7 +48,7 @@ export async function apiRequest<T>(method: Method, path: string, options: Reque
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiRequestError(0, "network_error", "Can't reach Booklod. Check your connection and try again.");
+    throw new ApiRequestError(0, "network_error", "Can't reach Bookload. Check your connection and try again.");
   }
 
   if (response.status === 204) return undefined as T;
@@ -65,7 +65,7 @@ export async function apiRequest<T>(method: Method, path: string, options: Reque
     );
   }
   if (payload === null) {
-    throw new ApiRequestError(response.status, "invalid_response", "Booklod sent an unexpected response. Please try again.");
+    throw new ApiRequestError(response.status, "invalid_response", "Bookload sent an unexpected response. Please try again.");
   }
   return payload as T;
 }

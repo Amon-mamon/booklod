@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
 import { C } from "@/theme";
-import type { ReadingDigest } from "@/types/booklod";
+import type { ReadingDigest } from "@/types/bookload";
 
 export function niceMax(n: number) {
   if (n <= 4) return 4;

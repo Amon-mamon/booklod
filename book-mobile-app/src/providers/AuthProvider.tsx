@@ -4,6 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { configurationError } from "@/config/env";
+import { setPurchasesUser } from "@/lib/purchases";
 import { supabase } from "@/lib/supabase";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -43,6 +44,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (userIdRef.current !== undefined && userIdRef.current !== userId) queryClient.clear();
     userIdRef.current = userId;
   }, [session, queryClient]);
+
+  // RevenueCat app user id = Supabase user id, so purchases follow the account
+  // across devices. No-op when purchases aren't available in this build.
+  const userId = session?.user.id ?? null;
+  useEffect(() => {
+    if (ready) void setPurchasesUser(userId);
+  }, [ready, userId]);
 
   useEffect(() => {
     if (configurationError) return;

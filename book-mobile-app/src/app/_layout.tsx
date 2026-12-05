@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, useFonts } from "@expo-google-fonts/poppins";
 import { AppProviders } from "@/providers/AppProviders";
+import { useStartupBillingSync } from "@/features/billing/hooks/useBilling";
 import { useAuth } from "@/providers/AuthProvider";
 import { C } from "@/theme";
 
@@ -23,6 +24,7 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { session, ready } = useAuth();
+  useStartupBillingSync(ready ? (session?.user.id ?? null) : null);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
@@ -39,6 +41,7 @@ function RootNavigator() {
         <Stack.Screen name="books/[id]/index" />
         <Stack.Screen name="books/[id]/edit" />
         <Stack.Screen name="shared-shelf" options={{ presentation: "modal" }} />
+        <Stack.Screen name="premium" />
         {/* Admin screens: the API enforces admin access on every request. */}
         <Stack.Screen name="admin/index" />
         <Stack.Screen name="admin/users/[id]" />

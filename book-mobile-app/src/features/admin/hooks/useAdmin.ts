@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminApi } from "@/api/endpoints";
-import type { AppSettings } from "@/types/booklod";
+import type { AppSettings } from "@/types/bookload";
 
 export const adminKeys = {
   users: (search: string, offset: number) => ["admin", "users", search, offset] as const,

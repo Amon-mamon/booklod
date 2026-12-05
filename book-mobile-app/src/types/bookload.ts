@@ -38,7 +38,7 @@ export interface BookRecord {
 /** What the client sends when creating/updating a book (id comes from the URL). */
 export type BookInput = Omit<BookRecord, "id" | "createdAt">;
 
-export interface BooklodProfile {
+export interface BookloadProfile {
   name: string;
   email: string;
   provider: string;
@@ -49,18 +49,34 @@ export interface BooklodProfile {
     bookUpdates: boolean;
     productUpdates: boolean;
   };
-  /** Plan id from the server (e.g. "starter", "plus", "plus_yearly"). */
-  plan: string;
+  // Server-owned plan fields (docs/plans-and-billing.md). Never sent back in a PATCH.
+  plan: "free" | "premium";
   /** Display name of the plan. */
-  planName?: string;
-  /** Whether the plan includes Share Your Shelf. */
-  canShare?: boolean;
+  planName: string;
+  /** Whether Share Your Shelf is available (false once the account is read-only). */
+  canShare: boolean;
+  /** Effective book limit right now. */
+  bookLimit: number;
+  /** 5 (Free) or 100 (Premium). */
+  baseLimit: number;
+  /** Purchased permanent slots. Only count while Premium is active. */
+  extraSlots: number;
+  /** "canceled" = won't renew but still active until accessEndsAt. */
+  planStatus: "active" | "canceled" | "expired";
+  /** Read-Only Mode: no add, edit or delete of books. */
+  readOnly: boolean;
+  /** ISO. End of the Free period or the paid period. Null for admin grants without an end. */
+  accessEndsAt: string | null;
+  /** ISO. Only set when readOnly: how long the data is kept. */
+  retentionEndsAt: string | null;
+  willRenew: boolean;
+  billingSource: "default" | "admin" | "payment";
   shareEnabled: boolean;
   shareCode: string;
 }
 
-export type ProfilePatch = Partial<Pick<BooklodProfile, "name" | "photoUrl" | "plan">> & {
-  notifications?: Partial<BooklodProfile["notifications"]>;
+export type ProfilePatch = Partial<Pick<BookloadProfile, "name" | "photoUrl">> & {
+  notifications?: Partial<BookloadProfile["notifications"]>;
 };
 
 export interface LibrarySnapshot {
@@ -131,6 +147,10 @@ export interface Plan {
   sortOrder: number;
   features: string[];
   kind: "plan" | "addon";
+  /** Book slots an add-on grants (null for plans). */
+  slots: number | null;
+  /** App Store / Google Play product id (same on both stores), or null. */
+  storeProductId: string | null;
 }
 
 export interface AdminPlan extends Plan {

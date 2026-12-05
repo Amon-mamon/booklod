@@ -4,7 +4,7 @@ import { LoadingView } from "@/components/ui/primitives";
 import { supabase } from "@/lib/supabase";
 import { isOAuthInFlight, useAuth } from "@/providers/AuthProvider";
 
-// Deep links land here (booklod://auth/callback?code=...), e.g. from the
+// Deep links land here (bookload://auth/callback?code=...), e.g. from the
 // email-confirmation link. OAuth sign-in exchanges its code in AuthProvider.
 export default function AuthCallback() {
   const { session } = useAuth();

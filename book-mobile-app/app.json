@@ -1,14 +1,14 @@
 {
   "expo": {
-    "name": "Booklod",
-    "slug": "booklod",
+    "name": "Bookload",
+    "slug": "bookload",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.booklod.app"
+      "bundleIdentifier": "com.bookload.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.booklod.app"
+      "package": "com.bookload.app"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -40,11 +40,11 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Booklod uses your photos to add book covers and a profile photo."
+          "photosPermission": "Bookload uses your photos to add book covers and a profile photo."
         }
       ]
     ],
-    "scheme": "booklod",
+    "scheme": "bookload",
     "backgroundColor": "#F7F2E8",
     "experiments": {
       "typedRoutes": true

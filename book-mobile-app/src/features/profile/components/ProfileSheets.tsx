@@ -4,96 +4,13 @@ import { Check } from "lucide-react-native";
 import { errorMessage } from "@/api/client";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
-import { LogoMark } from "@/components/ui/LogoMark";
 import { Sheet } from "@/components/ui/Sheet";
 import { TextField } from "@/components/ui/TextField";
-import { C } from "@/theme";
-import type { Plan } from "@/types/booklod";
-import { formatPrice, intervalLabel } from "../hooks/useProfile";
+import { C, radius } from "@/theme";
 
 interface SheetProps {
   visible: boolean;
   onClose: () => void;
-}
-
-const PLUS_FEATURES = [
-  "Unlimited book slots",
-  "Cover photos synced across devices",
-  "Full digest history & export",
-  "Share Your Shelf — invite-only, no public feed",
-];
-
-export function UpgradePlusSheet({ visible, onClose, onConfirm, plan }: SheetProps & { onConfirm: () => Promise<void>; plan?: Plan }) {
-  const priceLine = plan ? `${formatPrice(plan)}${intervalLabel(plan.billingInterval)}` : "₱99/month · billed monthly";
-  const features = plan?.features.length ? plan.features : PLUS_FEATURES;
-  const [busy, setBusy] = useState(false);
-  async function confirm() {
-    setBusy(true);
-    try {
-      await onConfirm();
-      onClose();
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Sheet visible={visible} onClose={onClose} dismissable={!busy}>
-      <View style={{ alignItems: "center", marginBottom: 16 }}>
-        <LogoMark size={36} />
-        <AppText weight="bold" size={18} style={{ marginTop: 8 }}>
-          {plan?.name || "Booklod Plus"}
-        </AppText>
-        <AppText size={12} color={C.muted}>
-          {priceLine}
-        </AppText>
-      </View>
-      <View style={{ gap: 8, marginBottom: 20 }}>
-        {features.map((f) => (
-          <View key={f} style={{ flexDirection: "row", gap: 8 }}>
-            <Check size={15} color={C.green} style={{ marginTop: 2 }} />
-            <AppText style={{ flex: 1 }}>{f}</AppText>
-          </View>
-        ))}
-      </View>
-      <Button label="Simulate Subscribe" onPress={confirm} loading={busy} />
-      <Button label="Not now" variant="ghost" onPress={onClose} disabled={busy} />
-      <AppText size={11} color={C.faint} style={{ textAlign: "center", marginTop: 4 }}>
-        Demo only — this preview doesn&apos;t process real payments. Subscribing here just simulates the Plus plan.
-      </AppText>
-    </Sheet>
-  );
-}
-
-export function CancelPlusSheet({ visible, onClose, onConfirm }: SheetProps & { onConfirm: () => Promise<void> }) {
-  const [busy, setBusy] = useState(false);
-  return (
-    <Sheet visible={visible} onClose={onClose} dismissable={!busy}>
-      <AppText weight="semibold" size={16} style={{ marginBottom: 8 }}>
-        Cancel Booklod Plus?
-      </AppText>
-      <AppText color={C.muted} style={{ lineHeight: 21 }}>
-        Your books, covers, and notes stay exactly as they are — nothing is deleted. You&apos;ll drop back to your Starter plan (20 slots) and lose cross-device cover syncing and shelf sharing going forward.
-      </AppText>
-      <View style={{ flexDirection: "row", gap: 8, marginTop: 20 }}>
-        <Button label="Keep Plus" variant="outline" onPress={onClose} disabled={busy} style={{ flex: 1 }} />
-        <Button
-          label="Cancel Plan"
-          variant="danger"
-          loading={busy}
-          style={{ flex: 1 }}
-          onPress={async () => {
-            setBusy(true);
-            try {
-              await onConfirm();
-              onClose();
-            } finally {
-              setBusy(false);
-            }
-          }}
-        />
-      </View>
-    </Sheet>
-  );
 }
 
 export function DeleteDataSheet({ visible, onClose, onConfirm }: SheetProps & { onConfirm: () => Promise<void> }) {
@@ -111,11 +28,16 @@ export function DeleteDataSheet({ visible, onClose, onConfirm }: SheetProps & { 
   return (
     <Sheet visible={visible} onClose={close} dismissable={!busy}>
       <AppText weight="semibold" size={16} style={{ marginBottom: 8 }}>
-        Delete your Booklod data?
+        Delete your Bookload data?
       </AppText>
       <AppText color={C.muted} style={{ lineHeight: 21, marginBottom: 12 }}>
         This permanently removes your library, reading history, and profile. Your Google/Apple account is not affected. Type DELETE below to confirm.
       </AppText>
+      <View accessibilityRole="alert" style={{ backgroundColor: C.orangeT, borderRadius: radius.sm, padding: 10, marginBottom: 12 }}>
+        <AppText size={12} style={{ lineHeight: 18 }}>
+          Deleting your account does not cancel a Bookload Premium subscription. Cancel it first in your App Store or Google Play account, or you may still be charged.
+        </AppText>
+      </View>
       <TextField value={text} onChangeText={setText} placeholder="DELETE" autoCapitalize="characters" accessibilityLabel="Type DELETE to confirm" />
       {error ? (
         <AppText size={12} color={C.danger} style={{ marginTop: 8 }}>
@@ -136,7 +58,7 @@ export function DeleteDataSheet({ visible, onClose, onConfirm }: SheetProps & { 
             try {
               await onConfirm();
             } catch (e) {
-              setError(errorMessage(e, "Unable to delete your Booklod data."));
+              setError(errorMessage(e, "Unable to delete your Bookload data."));
               setBusy(false);
             }
           }}

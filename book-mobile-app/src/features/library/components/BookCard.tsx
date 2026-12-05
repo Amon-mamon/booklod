@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
 import { Pill } from "@/components/ui/primitives";
 import { C, radius } from "@/theme";
-import type { BookRecord } from "@/types/booklod";
+import type { BookRecord } from "@/types/bookload";
 import { cardStatusText, FORMATS, statusColor } from "@/utils/book-meta";
 import { BookCover, FormatIcon } from "./BookCover";
 

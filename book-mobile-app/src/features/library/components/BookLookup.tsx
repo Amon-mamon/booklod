@@ -7,7 +7,7 @@ import { AppText } from "@/components/ui/AppText";
 import { FieldLabel } from "@/components/ui/primitives";
 import { TextField } from "@/components/ui/TextField";
 import { C, radius } from "@/theme";
-import type { BookEdition, BookRecord, BookSearchResult } from "@/types/booklod";
+import type { BookEdition, BookRecord, BookSearchResult } from "@/types/bookload";
 
 const SEARCH_MIN_CHARS = 5;
 type SearchState = "idle" | "searching" | "results" | "empty" | "error";
@@ -25,7 +25,7 @@ interface BookLookupProps {
   onViewDuplicate: (book: BookRecord) => void;
 }
 
-/** Title field with Open Library suggestions (via the Booklod API). */
+/** Title field with Open Library suggestions (via the Bookload API). */
 export function BookLookup({
   title,
   titleError,

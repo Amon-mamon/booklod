@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { catalogApi, profileApi, shareApi } from "@/api/endpoints";
 import { queryKeys } from "@/features/library/hooks/useLibrary";
-import type { BooklodProfile, ProfilePatch } from "@/types/booklod";
+import type { BookloadProfile, ProfilePatch } from "@/types/bookload";
 
 export function useProfile(enabled = true) {
   const queryClient = useQueryClient();
@@ -53,7 +53,7 @@ export function intervalLabel(interval: string): string {
 
 function useSetProfile() {
   const queryClient = useQueryClient();
-  return (profile: BooklodProfile) => queryClient.setQueryData(queryKeys.profile, profile);
+  return (profile: BookloadProfile) => queryClient.setQueryData(queryKeys.profile, profile);
 }
 
 export function useUpdateProfile() {

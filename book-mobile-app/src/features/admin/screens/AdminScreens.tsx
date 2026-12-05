@@ -13,7 +13,7 @@ import { TextField } from "@/components/ui/TextField";
 import { formatPrice, intervalLabel } from "@/features/profile/hooks/useProfile";
 import { useToast } from "@/providers/ToastProvider";
 import { C } from "@/theme";
-import type { AdminPlan, AdminUserDetail, AppSettings, BillingInterval } from "@/types/booklod";
+import type { AdminPlan, AdminUserDetail, AppSettings, BillingInterval } from "@/types/bookload";
 import {
   ADMIN_PAGE_SIZE,
   centsToInput,
@@ -317,7 +317,7 @@ function EditUserForm({ user, plans }: { user: AdminUserDetail; plans: AdminPlan
   const remove = useAdminMutation(() => adminApi.deleteUser(user.id));
   const [name, setName] = useState(user.name);
   const [isAdmin, setIsAdmin] = useState(user.isAdmin);
-  const [planId, setPlanId] = useState(user.subscription?.planId ?? "starter");
+  const [planId, setPlanId] = useState(user.subscription?.planId ?? "free");
   const [status, setStatus] = useState(user.subscription?.status ?? "active");
   const [periodEnd, setPeriodEnd] = useState(localDay(user.subscription?.currentPeriodEnd));
   const [note, setNote] = useState(user.subscription?.note ?? "");
@@ -328,7 +328,7 @@ function EditUserForm({ user, plans }: { user: AdminUserDetail; plans: AdminPlan
     const body: Record<string, unknown> = {};
     const sub = user.subscription;
     const subChanged =
-      planId !== (sub?.planId ?? "starter") ||
+      planId !== (sub?.planId ?? "free") ||
       status !== (sub?.status ?? "active") ||
       periodEnd !== localDay(sub?.currentPeriodEnd) ||
       note !== (sub?.note ?? "");
@@ -470,7 +470,8 @@ function PlanForm({ plan }: { plan: AdminPlan | null }) {
   const [interval, setInterval] = useState<BillingInterval>(plan?.billingInterval ?? "month");
   const [bookLimit, setBookLimit] = useState(plan?.bookLimit ? String(plan.bookLimit) : "");
   const [canShare, setCanShare] = useState(plan?.canShare ?? false);
-  const [selfService, setSelfService] = useState(plan?.selfService ?? false);
+  const [slots, setSlots] = useState(plan?.slots ? String(plan.slots) : "");
+  const [storeProductId, setStoreProductId] = useState(plan?.storeProductId ?? "");
   const [isActive, setIsActive] = useState(plan?.isActive ?? true);
   const [sortOrder, setSortOrder] = useState(String(plan?.sortOrder ?? 0));
   const [kind, setKind] = useState<AdminPlan["kind"]>(plan?.kind ?? "plan");
@@ -482,6 +483,10 @@ function PlanForm({ plan }: { plan: AdminPlan | null }) {
     if (priceCents === null) return toast("Enter a price like 129 or 129.50.", "error");
     const limit = bookLimit.trim() === "" ? null : Number(bookLimit);
     if (limit !== null && (!Number.isInteger(limit) || limit < 1 || limit > 5000)) return toast("Book limit must be 1–5000, or empty.", "error");
+    const slotCount = kind === "addon" && slots.trim() !== "" ? Number(slots) : null;
+    if (slotCount !== null && (!Number.isInteger(slotCount) || slotCount < 1 || slotCount > 1000)) return toast("Slots must be 1–1000, or empty.", "error");
+    const productId = storeProductId.trim();
+    if (productId && !/^[a-z0-9_.]+$/.test(productId)) return toast("Store product id: lowercase letters, digits, _ or . only.", "error");
     const order = Number(sortOrder);
     if (!Number.isInteger(order)) return toast("Sort order must be a whole number.", "error");
     const body: Record<string, unknown> = {
@@ -492,7 +497,8 @@ function PlanForm({ plan }: { plan: AdminPlan | null }) {
       billingInterval: interval,
       bookLimit: limit,
       canShare,
-      selfService,
+      slots: slotCount,
+      storeProductId: productId || null,
       isActive,
       sortOrder: order,
       kind,
@@ -520,7 +526,7 @@ function PlanForm({ plan }: { plan: AdminPlan | null }) {
     }
   }
 
-  const priceChanged = !isNew && plan.subscriberCount > 0 && price !== centsToInput(plan.priceCents);
+  const priceChanged = !isNew && price !== centsToInput(plan.priceCents);
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
@@ -577,20 +583,31 @@ function PlanForm({ plan }: { plan: AdminPlan | null }) {
             </Field>
           </View>
         </View>
+        <View style={{ flexDirection: "row", gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Field label="Slots" hint={kind === "addon" ? "Permanent slots this pack adds" : "Add-ons only"}>
+              <TextField value={kind === "addon" ? slots : ""} onChangeText={setSlots} keyboardType="number-pad" editable={kind === "addon"} />
+            </Field>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Field label="Store product id" hint="Same id in App Store & Google Play">
+              <TextField value={storeProductId} onChangeText={setStoreProductId} autoCapitalize="none" maxLength={100} />
+            </Field>
+          </View>
+        </View>
         <Field label="Features" hint="One per line. Shown on pricing and the upgrade screen.">
           <TextField multiline value={features} onChangeText={setFeatures} style={{ minHeight: 110 }} />
         </Field>
         <SwitchRow label="Includes Share Your Shelf" value={canShare} onChange={setCanShare} />
-        <SwitchRow label="Users can pick it in the app (demo checkout)" value={selfService} onChange={setSelfService} />
         <SwitchRow label="Active (shown to users)" value={isActive} onChange={setIsActive} />
         {priceChanged ? (
           <AppText size={11} color={C.orange} style={{ marginTop: 8 }}>
-            The new price shows everywhere immediately. Existing subscribers stay on this plan; no one is charged automatically.
+            This only changes the price shown in Bookload. Change the real price in App Store Connect and Google Play Console too.
           </AppText>
         ) : null}
       </Card>
       <Button label={isNew ? "Create plan" : "Save plan"} onPress={submit} loading={save.isPending} />
-      {!isNew && plan.id !== "starter" ? (
+      {!isNew && plan.id !== "free" && plan.id !== "premium" ? (
         <Button label="Delete plan" variant="ghost" icon={<Trash2 size={14} color={C.muted} />} onPress={() => setConfirmDelete(true)} style={{ marginTop: 8 }} />
       ) : null}
       <ConfirmSheet

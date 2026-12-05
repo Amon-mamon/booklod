@@ -9,12 +9,16 @@ import { Banner, Card, EmptyState, LoadingView } from "@/components/ui/primitive
 import { C } from "@/theme";
 import { fmtDate } from "@/utils/dates";
 import { FORMATS, OWNERSHIP, READING, statusColor } from "@/utils/book-meta";
+import { ReadOnlyNotice } from "@/features/billing/components/UpgradePrompt";
+import { useProfile } from "@/features/profile/hooks/useProfile";
 import { BookCover } from "../components/BookCover";
 import { useBook } from "../hooks/useLibrary";
 
 export function BookDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { book, isLoading, error, refetch } = useBook(id);
+  const { data: profile } = useProfile();
+  const readOnly = profile?.readOnly === true;
 
   if (isLoading) return <LoadingView />;
 
@@ -65,12 +69,14 @@ export function BookDetailScreen() {
             variant="navy"
             icon={<Pencil size={14} color="white" />}
             onPress={() => router.push(`/books/${book.id}/edit`)}
+            disabled={readOnly}
             style={{ flex: 1 }}
           />
           {canLend ? (
-            <Button label="Lend it" variant="outline" onPress={() => router.push(`/books/${book.id}/edit?lend=1`)} style={{ flex: 1 }} />
+            <Button label="Lend it" variant="outline" onPress={() => router.push(`/books/${book.id}/edit?lend=1`)} disabled={readOnly} style={{ flex: 1 }} />
           ) : null}
         </View>
+        {readOnly && profile ? <ReadOnlyNotice profile={profile} compact /> : null}
 
         <Card style={styles.section}>
           <InfoLine label="Status" value={READING[book.readingStatus || "toread"].label} valueColor={color} />

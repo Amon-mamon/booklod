@@ -62,7 +62,7 @@ export function SignInScreen() {
         <View style={{ alignItems: "center" }}>
           <LogoMark size={44} />
           <AppText weight="bold" size={20} style={{ marginTop: 12 }}>
-            Welcome to Booklod
+            Welcome to Bookload
           </AppText>
           <AppText color={C.muted} style={{ marginTop: 6 }}>
             Your books. Your reading. Your archive.
@@ -133,7 +133,7 @@ export function SignInScreen() {
 
         <Pressable onPress={() => setIsSignUp((v) => !v)} style={{ marginTop: 12, alignSelf: "center" }} hitSlop={8}>
           <AppText weight="medium" size={12} color={C.green}>
-            {isSignUp ? "Already have an account? Sign in" : "New to Booklod? Create an account"}
+            {isSignUp ? "Already have an account? Sign in" : "New to Bookload? Create an account"}
           </AppText>
         </Pressable>
 

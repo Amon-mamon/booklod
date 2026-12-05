@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Banner, Pill } from "@/components/ui/primitives";
 import { TextField } from "@/components/ui/TextField";
 import { C, radius } from "@/theme";
-import type { SharedShelf } from "@/types/booklod";
+import type { SharedShelf } from "@/types/bookload";
 import { READING } from "@/utils/book-meta";
 
 const CODE_PATTERN = /^[A-F0-9]{32}$/;
@@ -41,7 +41,7 @@ export function SharedShelfScreen() {
     <Screen>
       <BackHeader title="View a Shared Shelf" />
       <AppText size={12} color={C.muted} style={{ marginBottom: 12 }}>
-        Enter the code someone shared with you from their Booklod Plus account.
+        Enter the code someone shared with you from their Bookload account.
       </AppText>
       <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
         <TextField

@@ -15,9 +15,12 @@ import { TextField } from "@/components/ui/TextField";
 import { pickCompressedImage } from "@/lib/images";
 import { useToast } from "@/providers/ToastProvider";
 import { C, radius } from "@/theme";
-import type { BookEdition, BookFormat, BookInput, BookRecord, BookSearchResult, ReadingStatus } from "@/types/booklod";
+import type { BookEdition, BookFormat, BookInput, BookRecord, BookSearchResult, ReadingStatus } from "@/types/bookload";
 import { FORMATS, OWNERSHIP, READING, type OwnedStatus } from "@/utils/book-meta";
 import { todayISO } from "@/utils/dates";
+import { LimitNotice, ReadOnlyNotice, UpgradeSheet } from "@/features/billing/components/UpgradePrompt";
+import { isPremiumActive, upgradeReason, type UpgradeReason } from "@/features/billing/plan";
+import { useProfile } from "@/features/profile/hooks/useProfile";
 import { BookLookup } from "../components/BookLookup";
 import { DateField } from "../components/DateField";
 import { useBook, useDeleteBook, useLibrary, useSaveBook } from "../hooks/useLibrary";
@@ -76,6 +79,20 @@ function BookForm({ initial, lend }: { initial?: BookRecord; lend: boolean }) {
   const { data: library } = useLibrary();
   const saveBook = useSaveBook();
   const deleteBook = useDeleteBook();
+  const { data: profile, refetch: refetchProfile } = useProfile();
+  const readOnly = profile?.readOnly === true;
+  const atLimit = Boolean(!isEdit && profile && library && library.books.length >= profile.bookLimit);
+  const [upgrade, setUpgrade] = useState<{ reason: UpgradeReason; message: string } | null>(null);
+
+  /** read_only / book_limit_reached open the upgrade prompt; anything else is a toast. */
+  function showError(error: unknown, fallback: string) {
+    const reason = upgradeReason(error);
+    if (reason) {
+      setUpgrade({ reason, message: errorMessage(error, fallback) });
+      void refetchProfile(); // our cached plan was stale
+    }
+    else toast(errorMessage(error, fallback), "error");
+  }
 
   const [form, setForm] = useState<FormState>(() => initialState(initial, lend));
   const [titleError, setTitleError] = useState(false);
@@ -181,7 +198,7 @@ function BookForm({ initial, lend }: { initial?: BookRecord; lend: boolean }) {
       if (isEdit) router.back();
       else router.replace(`/books/${book.id}`);
     } catch (error) {
-      toast(errorMessage(error, "Unable to save this book."), "error");
+      showError(error, "Unable to save this book.");
     }
   }
 
@@ -194,7 +211,7 @@ function BookForm({ initial, lend }: { initial?: BookRecord; lend: boolean }) {
       router.dismissTo("/library");
     } catch (error) {
       setConfirmDelete(false);
-      toast(errorMessage(error, "Unable to delete this book."), "error");
+      showError(error, "Unable to delete this book.");
     }
   }
 
@@ -207,6 +224,11 @@ function BookForm({ initial, lend }: { initial?: BookRecord; lend: boolean }) {
       <BackHeader title={isEdit ? "Edit Book" : "Add Book"} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={insets.top}>
         <ScrollView contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          {readOnly && profile ? (
+            <ReadOnlyNotice profile={profile} />
+          ) : atLimit && profile ? (
+            <LimitNotice bookLimit={profile.bookLimit} premium={isPremiumActive(profile)} />
+          ) : null}
           <BookLookup
             title={form.title}
             titleError={titleError}
@@ -385,12 +407,19 @@ function BookForm({ initial, lend }: { initial?: BookRecord; lend: boolean }) {
       {/* Actions */}
       <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
         {isEdit ? (
-          <Pressable onPress={() => setConfirmDelete(true)} style={styles.deleteButton} accessibilityRole="button" accessibilityLabel="Delete book">
+          <Pressable
+            onPress={() => setConfirmDelete(true)}
+            disabled={readOnly}
+            style={[styles.deleteButton, readOnly && { opacity: 0.4 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Delete book"
+            accessibilityState={{ disabled: readOnly }}
+          >
             <Trash2 size={18} color="#D64545" />
           </Pressable>
         ) : null}
         <Button label="Cancel" variant="outline" onPress={() => router.back()} style={{ flex: 1 }} />
-        <Button label="Save Book" onPress={handleSave} loading={saveBook.isPending} disabled={imageBusy} style={{ flex: 1 }} />
+        <Button label="Save Book" onPress={handleSave} loading={saveBook.isPending} disabled={imageBusy || readOnly} style={{ flex: 1 }} />
       </View>
 
       <ConfirmSheet
@@ -402,6 +431,12 @@ function BookForm({ initial, lend }: { initial?: BookRecord; lend: boolean }) {
         loading={deleteBook.isPending}
         onConfirm={handleDelete}
         onClose={() => setConfirmDelete(false)}
+      />
+      <UpgradeSheet
+        reason={upgrade?.reason ?? null}
+        message={upgrade?.message ?? ""}
+        premium={profile ? isPremiumActive(profile) : false}
+        onClose={() => setUpgrade(null)}
       />
     </Screen>
   );

@@ -4,25 +4,26 @@ import { router } from "expo-router";
 import { Image } from "expo-image";
 import * as Clipboard from "expo-clipboard";
 import * as WebBrowser from "expo-web-browser";
-import { Camera, FileText, HelpCircle, Info, LogOut, MessageSquare, Shield, ShieldCheck, Sparkles } from "lucide-react-native";
+import { Camera, FileText, HelpCircle, Info, LogOut, MessageSquare, Shield, ShieldCheck } from "lucide-react-native";
 import { errorMessage } from "@/api/client";
 import { env } from "@/config/env";
 import { AppHeader, Screen } from "@/components/layout/Screen";
 import { AppText } from "@/components/ui/AppText";
-import { Button } from "@/components/ui/Button";
 import { Banner, Card, LoadingView, Pill, SectionHeading, Toggle } from "@/components/ui/primitives";
 import { ConfirmSheet } from "@/components/ui/Sheet";
 import { TextField } from "@/components/ui/TextField";
+import { PlanCard } from "@/features/billing/components/PlanCard";
+import { useLibrary } from "@/features/library/hooks/useLibrary";
 import { pickCompressedImage } from "@/lib/images";
 import { useAuth } from "@/providers/AuthProvider";
 import { useToast } from "@/providers/ToastProvider";
 import { C, radius } from "@/theme";
-import type { BooklodProfile } from "@/types/booklod";
+import type { BookloadProfile } from "@/types/bookload";
 import { NavRow, ToggleRow } from "../components/Rows";
-import { CancelPlusSheet, DeleteDataSheet, FeedbackSheet, HelpSheet, UpgradePlusSheet } from "../components/ProfileSheets";
-import { useAppSettings, useDeleteAccountData, useIsAdmin, usePlans, useProfile, useShareShelf, useUpdateProfile } from "../hooks/useProfile";
+import { DeleteDataSheet, FeedbackSheet, HelpSheet } from "../components/ProfileSheets";
+import { useAppSettings, useDeleteAccountData, useIsAdmin, useProfile, useShareShelf, useUpdateProfile } from "../hooks/useProfile";
 
-type SheetName = "upgrade" | "cancel" | "delete" | "feedback" | "help" | "signout" | null;
+type SheetName = "delete" | "feedback" | "help" | "signout" | null;
 
 export function ProfileScreen() {
   const { data: profile, isLoading, error, refetch } = useProfile();
@@ -40,7 +41,7 @@ export function ProfileScreen() {
   );
 }
 
-function ProfileContent({ profile }: { profile: BooklodProfile }) {
+function ProfileContent({ profile }: { profile: BookloadProfile }) {
   const toast = useToast();
   const { signOut } = useAuth();
   const updateProfile = useUpdateProfile();
@@ -53,13 +54,9 @@ function ProfileContent({ profile }: { profile: BooklodProfile }) {
   const [uploading, setUploading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const isPlus = profile.canShare ?? profile.plan === "plus";
   const isAdmin = useIsAdmin();
-  const { data: plans } = usePlans();
   const { data: settings } = useAppSettings();
-  // Prices/features are edited by admins; pick the monthly self-service sharing plan.
-  const sharePlans = (plans || []).filter((p) => p.kind === "plan" && p.canShare && p.selfService);
-  const plusPlan = sharePlans.find((p) => p.billingInterval === "month") ?? sharePlans[0];
+  const { data: library } = useLibrary();
 
   async function update(patch: Parameters<typeof updateProfile.mutateAsync>[0], success?: string) {
     try {
@@ -149,72 +146,49 @@ function ProfileContent({ profile }: { profile: BooklodProfile }) {
 
       {/* Plan */}
       <SectionHeading>Plan</SectionHeading>
-      {isPlus ? (
-        <Card style={[styles.group, { backgroundColor: C.white }]}>
-          <View style={[styles.plusHeader, styles.divider]}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Sparkles size={14} color={C.orange} />
-              <AppText weight="semibold" color={C.orange}>
-                {profile.planName || "Booklod Plus"}
+      <Card style={[styles.group, { backgroundColor: C.white }]}>
+        <View style={styles.divider}>
+          <PlanCard profile={profile} bookCount={library?.books.length} />
+        </View>
+        <View style={[{ padding: 16 }, styles.divider]}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <AppText color={profile.canShare ? C.navy : C.muted}>Share Your Shelf</AppText>
+              <AppText size={12} color={C.muted} style={{ marginTop: 2 }}>
+                {profile.canShare
+                  ? "Invite-only — only people you give the code to can view it."
+                  : "Sharing is available while your plan is active. Get Premium to share your shelf again."}
               </AppText>
             </View>
-            <Pressable onPress={() => setSheet("cancel")} hitSlop={8}>
-              <AppText weight="medium" size={12} color={C.muted}>
-                Manage
+            <Toggle
+              label="Share Your Shelf"
+              value={profile.canShare && profile.shareEnabled}
+              disabled={!profile.canShare || share.isPending}
+              onChange={() => runShare(profile.shareEnabled ? "stop" : "publish", profile.shareEnabled ? "Shelf sharing turned off" : "Shelf sharing turned on")}
+            />
+          </View>
+          {profile.canShare && profile.shareEnabled && profile.shareCode ? (
+            <View style={styles.codeBox}>
+              <AppText weight="bold" selectable style={{ flex: 1, letterSpacing: 1 }}>
+                {profile.shareCode}
               </AppText>
-            </Pressable>
-          </View>
-          <View style={[{ padding: 16 }, styles.divider]}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <View style={{ flex: 1 }}>
-                <AppText>Share Your Shelf</AppText>
-                <AppText size={12} color={C.muted} style={{ marginTop: 2 }}>
-                  Invite-only — only people you give the code to can view it.
-                </AppText>
+              <View style={{ flexDirection: "row", gap: 14 }}>
+                <Pressable onPress={() => runShare("publish", "Shared shelf refreshed")} disabled={share.isPending} hitSlop={8} accessibilityRole="button" accessibilityLabel="Refresh share code">
+                  <AppText weight="medium" size={12} color={C.green}>
+                    {share.isPending ? "…" : "Refresh"}
+                  </AppText>
+                </Pressable>
+                <Pressable onPress={copyCode} hitSlop={8} accessibilityRole="button" accessibilityLabel="Copy share code">
+                  <AppText weight="medium" size={12} color={C.green}>
+                    {copied ? "Copied!" : "Copy"}
+                  </AppText>
+                </Pressable>
               </View>
-              <Toggle
-                label="Share Your Shelf"
-                value={profile.shareEnabled}
-                disabled={share.isPending}
-                onChange={() => runShare(profile.shareEnabled ? "stop" : "publish", profile.shareEnabled ? "Shelf sharing turned off" : "Shelf sharing turned on")}
-              />
             </View>
-            {profile.shareEnabled && profile.shareCode ? (
-              <View style={styles.codeBox}>
-                <AppText weight="bold" selectable style={{ flex: 1, letterSpacing: 1 }}>
-                  {profile.shareCode}
-                </AppText>
-                <View style={{ flexDirection: "row", gap: 14 }}>
-                  <Pressable onPress={() => runShare("publish", "Shared shelf refreshed")} disabled={share.isPending} hitSlop={8}>
-                    <AppText weight="medium" size={12} color={C.green}>
-                      {share.isPending ? "…" : "Refresh"}
-                    </AppText>
-                  </Pressable>
-                  <Pressable onPress={copyCode} hitSlop={8}>
-                    <AppText weight="medium" size={12} color={C.green}>
-                      {copied ? "Copied!" : "Copy"}
-                    </AppText>
-                  </Pressable>
-                </View>
-              </View>
-            ) : null}
-          </View>
-          <NavRow label="View a Shared Shelf" onPress={() => router.push("/shared-shelf")} last />
-        </Card>
-      ) : (
-        <Card style={styles.group}>
-          <View style={[{ padding: 16 }, styles.divider]}>
-            <Pill color={C.navyT} textColor={C.navy}>
-              {`${profile.planName || "Starter"} plan`}
-            </Pill>
-            <AppText size={12} color={C.muted} style={{ marginTop: 8 }}>
-              20 book slots, purchased once. Upgrade to Plus for unlimited slots, cross-device cover sync, full digest export, and shelf sharing.
-            </AppText>
-            <Button label="Upgrade to Plus" pill small onPress={() => setSheet("upgrade")} style={{ alignSelf: "flex-start", marginTop: 12 }} />
-          </View>
-          <NavRow label="View a Shared Shelf" onPress={() => router.push("/shared-shelf")} last />
-        </Card>
-      )}
+          ) : null}
+        </View>
+        <NavRow label="View a Shared Shelf" onPress={() => router.push("/shared-shelf")} last />
+      </Card>
 
       {/* Profile */}
       <SectionHeading>Profile</SectionHeading>
@@ -270,7 +244,7 @@ function ProfileContent({ profile }: { profile: BooklodProfile }) {
 
       <SectionHeading>About</SectionHeading>
       <Card style={styles.group}>
-        <NavRow icon={Info} label="About Booklod" onPress={() => openWeb("/about")} />
+        <NavRow icon={Info} label="About Bookload" onPress={() => openWeb("/about")} />
         <NavRow icon={Shield} label="Privacy Policy" onPress={() => openWeb("/privacy")} />
         <NavRow icon={FileText} label="Terms of Service" onPress={() => openWeb("/terms")} last />
       </Card>
@@ -286,18 +260,16 @@ function ProfileContent({ profile }: { profile: BooklodProfile }) {
 
       <SectionHeading>Account</SectionHeading>
       <Card style={styles.group}>
-        <NavRow label="Delete Booklod Data" onPress={() => setSheet("delete")} danger />
+        <NavRow label="Delete Bookload Data" onPress={() => setSheet("delete")} danger />
         <NavRow icon={LogOut} label="Sign Out" onPress={() => setSheet("signout")} last />
       </Card>
 
-      <UpgradePlusSheet visible={sheet === "upgrade"} onClose={() => setSheet(null)} plan={plusPlan} onConfirm={() => update({ plan: plusPlan?.id ?? "plus" }, `Welcome to ${plusPlan?.name ?? "Booklod Plus"}!`)} />
-      <CancelPlusSheet visible={sheet === "cancel"} onClose={() => setSheet(null)} onConfirm={() => update({ plan: "starter" }, "Plus canceled — you're back on Starter")} />
       <DeleteDataSheet visible={sheet === "delete"} onClose={() => setSheet(null)} onConfirm={handleDelete} />
       <FeedbackSheet visible={sheet === "feedback"} onClose={() => setSheet(null)} />
       <HelpSheet visible={sheet === "help"} onClose={() => setSheet(null)} supportEmail={settings?.support_email} />
       <ConfirmSheet
         visible={sheet === "signout"}
-        title="Sign out of Booklod?"
+        title="Sign out of Bookload?"
         body="Your books and settings stay saved — you can sign back in anytime."
         confirmLabel="Sign Out"
         loading={signingOut}
@@ -308,7 +280,7 @@ function ProfileContent({ profile }: { profile: BooklodProfile }) {
   );
 }
 
-function Avatar({ profile, size, loading }: { profile: BooklodProfile; size: number; loading?: boolean }) {
+function Avatar({ profile, size, loading }: { profile: BookloadProfile; size: number; loading?: boolean }) {
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.green, overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
       {loading ? (
@@ -341,7 +313,6 @@ const styles = StyleSheet.create({
   },
   group: { overflow: "hidden", marginBottom: 20 },
   divider: { borderBottomWidth: 1, borderBottomColor: C.tan },
-  plusHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 14, backgroundColor: C.orangeT },
   codeBox: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12, backgroundColor: C.cream, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10 },
   nameEdit: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 4 },
 });

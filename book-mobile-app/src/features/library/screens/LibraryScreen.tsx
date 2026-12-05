@@ -21,7 +21,10 @@ import { C, radius } from "@/theme";
 import { filterBooks, FORMAT_FILTERS, OWNERSHIP_FILTERS, READING_FILTERS } from "@/utils/book-meta";
 import { BookCard } from "../components/BookCard";
 import { useLibrary } from "../hooks/useLibrary";
-import { useAppSettings } from "@/features/profile/hooks/useProfile";
+import { useAppSettings, useProfile } from "@/features/profile/hooks/useProfile";
+import { LimitNotice, ReadOnlyNotice } from "@/features/billing/components/UpgradePrompt";
+import { isPremiumActive } from "@/features/billing/plan";
+import { AppText } from "@/components/ui/AppText";
 
 const OPEN_MS = 700;
 const CLOSE_MS = 280;
@@ -29,6 +32,7 @@ const CLOSE_MS = 280;
 export function LibraryScreen() {
   const { data, isLoading, error, refetch, isRefetching } = useLibrary();
   const { data: settings } = useAppSettings();
+  const { data: profile } = useProfile();
   const [query, setQuery] = useState("");
   const [formatFilter, setFormatFilter] = useState<string>("All");
   const [readingFilter, setReadingFilter] = useState<string>("All");
@@ -70,6 +74,16 @@ export function LibraryScreen() {
                 <Banner tone="success" message={settings.announcement_text} />
               ) : null}
               {error ? <Banner message={errorMessage(error, "Unable to load your library.")} onRetry={refetch} /> : null}
+              {profile?.readOnly ? (
+                <ReadOnlyNotice profile={profile} />
+              ) : profile && data && books.length >= profile.bookLimit ? (
+                <LimitNotice bookLimit={profile.bookLimit} premium={isPremiumActive(profile)} />
+              ) : null}
+              {profile && data ? (
+                <AppText size={12} color={C.muted} style={{ marginBottom: 8 }} accessibilityLabel={`${books.length} of ${profile.bookLimit} books used`}>
+                  {`${books.length} / ${profile.bookLimit} books · ${profile.planName}`}
+                </AppText>
+              ) : null}
               <View style={styles.searchRow}>
                 <View style={styles.search}>
                   <Search size={16} color={C.subtle} style={styles.searchIcon} />
@@ -126,7 +140,11 @@ export function LibraryScreen() {
           }
           ListEmptyComponent={
             error ? undefined : books.length === 0 ? (
-              <EmptyState icon={LibraryIcon} title="Your shelf is empty" subtitle='Tap + to log the first one.' />
+              <EmptyState
+                icon={LibraryIcon}
+                title="Your shelf is empty"
+                subtitle={profile?.readOnly ? "Your library is read-only." : "Tap + to log the first one."}
+              />
             ) : (
               <EmptyState icon={Search} title="No books match" subtitle="Try a different search or filter." />
             )
