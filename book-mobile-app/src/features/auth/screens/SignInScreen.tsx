@@ -1,56 +1,67 @@
-import { useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
-import { errorMessage } from "@/api/client";
 import { configurationError } from "@/config/env";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { LogoMark } from "@/components/ui/LogoMark";
 import { Banner } from "@/components/ui/primitives";
-import { TextField } from "@/components/ui/TextField";
 import { useAuth, type OAuthProvider } from "@/providers/AuthProvider";
 import { C } from "@/theme";
+import { oauthErrorMessage } from "../auth-errors";
+import { AlreadyRegisteredNotice, CodeForm, CredentialsForm, ForgotForm } from "../components/EmailAuthForms";
+import { useEmailAuth, type AuthStep } from "../hooks/useEmailAuth";
 
-type Busy = OAuthProvider | "email" | null;
+const HEADINGS: Record<AuthStep, { title: string; subtitle: string }> = {
+  credentials: { title: "Welcome to Booklod", subtitle: "Your books. Your reading. Your archive." },
+  confirm: { title: "Enter the code", subtitle: "Confirm your email to finish signing up." },
+  forgot: { title: "Forgot your password?", subtitle: "Enter your email and we'll send you a code." },
+  reset: { title: "Choose a new password", subtitle: "Enter the code from your email." },
+};
 
 export function SignInScreen() {
   const insets = useSafeAreaInsets();
-  const { signInWithEmail, signUpWithEmail, signInWithOAuth } = useAuth();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [isSignUp, setIsSignUp] = useState(false);
-  const [busy, setBusy] = useState<Busy>(null);
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
-  const disabled = Boolean(busy || configurationError);
-
-  async function run(kind: Exclude<Busy, null>, action: () => Promise<void>) {
-    setBusy(kind);
-    setError("");
-    setMessage("");
-    try {
-      await action();
-    } catch (e) {
-      setError(errorMessage(e, "Unable to sign in."));
-    } finally {
-      setBusy(null);
-    }
+  const { signInWithOAuth } = useAuth();
+  const [signingIn, setSigningIn] = useState<OAuthProvider | null>(null);
+  // Set by /auth/callback when a link or a Google/Apple redirect failed.
+  const { authError } = useLocalSearchParams<{ authError?: string | string[] }>();
+  // A repeated parameter arrives as a new array on every render, which would loop below.
+  const redirectError = typeof authError === "string" ? authError : "";
+  const [oauthError, setOAuthError] = useState(() => (redirectError ? oauthErrorMessage({ code: redirectError }) : ""));
+  const [seenRedirectError, setSeenRedirectError] = useState(redirectError);
+  if (redirectError !== seenRedirectError) {
+    // This screen was already open when the redirect came in.
+    setSeenRedirectError(redirectError);
+    if (redirectError) setOAuthError(oauthErrorMessage({ code: redirectError }));
   }
+  const auth = useEmailAuth(() => setOAuthError(""));
+  const disabled = Boolean(auth.busy || signingIn || configurationError);
+  const error = auth.error || oauthError;
+  const { title, subtitle } = HEADINGS[auth.step];
 
-  function submitEmail() {
-    if (!email.trim() || password.length < 6) {
-      setError("Enter your email and a password of at least 6 characters.");
-      return;
-    }
-    run("email", async () => {
-      if (isSignUp) {
-        const { needsConfirmation } = await signUpWithEmail(email, password);
-        if (needsConfirmation) setMessage("Check your email to confirm your account, then sign in.");
-      } else {
-        await signInWithEmail(email, password);
-      }
+  // Android back button: return to the sign-in form instead of leaving the app.
+  const { step, goTo } = auth;
+  useEffect(() => {
+    if (step === "credentials") return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      goTo("credentials");
+      return true;
     });
+    return () => subscription.remove();
+  }, [step, goTo]);
+
+  async function signInWith(provider: OAuthProvider) {
+    auth.clearNotices();
+    setSigningIn(provider);
+    try {
+      await signInWithOAuth(provider);
+    } catch (e) {
+      setOAuthError(oauthErrorMessage(e));
+    } finally {
+      setSigningIn(null);
+    }
   }
 
   return (
@@ -61,86 +72,53 @@ export function SignInScreen() {
       >
         <View style={{ alignItems: "center" }}>
           <LogoMark size={44} />
-          <AppText weight="bold" size={20} style={{ marginTop: 12 }}>
-            Welcome to Booklod
+          <AppText weight="bold" size={20} accessibilityRole="header" style={{ marginTop: 12, textAlign: "center" }}>
+            {title}
           </AppText>
-          <AppText color={C.muted} style={{ marginTop: 6 }}>
-            Your books. Your reading. Your archive.
+          <AppText color={C.muted} style={{ marginTop: 6, textAlign: "center" }}>
+            {subtitle}
           </AppText>
         </View>
 
-        <View style={{ gap: 12, marginTop: 32 }}>
-          <Button
-            label="Continue with Google"
-            variant="outline"
-            icon={<GoogleG />}
-            loading={busy === "google"}
-            disabled={disabled}
-            onPress={() => run("google", () => signInWithOAuth("google"))}
-          />
-          <Button
-            label="Continue with Apple"
-            variant="navy"
-            icon={<AppleLogo />}
-            loading={busy === "apple"}
-            disabled={disabled}
-            onPress={() => run("apple", () => signInWithOAuth("apple"))}
-          />
-        </View>
+        {auth.step === "credentials" ? (
+          <>
+            <View style={{ gap: 12, marginTop: 32 }}>
+              <Button
+                label="Continue with Google"
+                variant="outline"
+                icon={<GoogleG />}
+                loading={signingIn === "google"}
+                disabled={disabled}
+                onPress={() => signInWith("google")}
+              />
+              <Button
+                label="Continue with Apple"
+                variant="navy"
+                icon={<AppleLogo />}
+                loading={signingIn === "apple"}
+                disabled={disabled}
+                onPress={() => signInWith("apple")}
+              />
+            </View>
 
-        <View style={styles.divider}>
-          <View style={styles.line} />
-          <AppText size={12} color={C.muted}>
-            or continue with email
-          </AppText>
-          <View style={styles.line} />
-        </View>
-
-        <View style={{ gap: 12 }}>
-          <View>
-            <AppText weight="medium" size={12} style={{ marginBottom: 4 }}>
-              Email
-            </AppText>
-            <TextField
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-              textContentType="emailAddress"
-              editable={!disabled}
-              accessibilityLabel="Email"
-            />
-          </View>
-          <View>
-            <AppText weight="medium" size={12} style={{ marginBottom: 4 }}>
-              Password
-            </AppText>
-            <TextField
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoComplete={isSignUp ? "new-password" : "current-password"}
-              textContentType={isSignUp ? "newPassword" : "password"}
-              editable={!disabled}
-              onSubmitEditing={submitEmail}
-              returnKeyType="go"
-              accessibilityLabel="Password"
-            />
-          </View>
-          <Button label={isSignUp ? "Create account" : "Sign in"} variant="green" loading={busy === "email"} disabled={disabled} onPress={submitEmail} />
-        </View>
-
-        <Pressable onPress={() => setIsSignUp((v) => !v)} style={{ marginTop: 12, alignSelf: "center" }} hitSlop={8}>
-          <AppText weight="medium" size={12} color={C.green}>
-            {isSignUp ? "Already have an account? Sign in" : "New to Booklod? Create an account"}
-          </AppText>
-        </Pressable>
+            <View style={styles.divider}>
+              <View style={styles.line} />
+              <AppText size={12} color={C.muted}>
+                or continue with email
+              </AppText>
+              <View style={styles.line} />
+            </View>
+            <CredentialsForm auth={auth} disabled={disabled} />
+          </>
+        ) : null}
+        {auth.step === "forgot" ? <ForgotForm auth={auth} disabled={disabled} /> : null}
+        {auth.step === "confirm" || auth.step === "reset" ? <CodeForm key={auth.step} auth={auth} disabled={disabled} /> : null}
 
         <View style={{ marginTop: 16 }}>
           {configurationError ? <Banner tone="info" message={configurationError} /> : null}
           {error ? <Banner tone="info" message={error} /> : null}
-          {message ? <Banner tone="success" message={message} /> : null}
+          {auth.alreadyRegistered ? <AlreadyRegisteredNotice auth={auth} disabled={disabled} /> : null}
+          {auth.message ? <Banner tone="success" message={auth.message} /> : null}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

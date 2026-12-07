@@ -17,6 +17,7 @@ import {
   type AppSettings,
   type ProfilePatch,
 } from "../profile/data/profile-repository";
+import { describeAuthError } from "../auth/auth-errors";
 import { useAuth } from "../auth/useAuth";
 import { planLimitCode } from "../shared/api-client";
 import { atBookLimit } from "../shared/plan";
@@ -135,7 +136,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       resetData();
     } catch (error: unknown) {
       leaving.current = false;
-      showToast(getErrorMessage(error, "Unable to sign out."), "error");
+      showToast(describeAuthError(error, "We couldn't sign you out. Please try again.").message, "error");
     }
   }, [signOut, resetData, showToast]);
 

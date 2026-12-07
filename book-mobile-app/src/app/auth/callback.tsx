@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { LoadingView } from "@/components/ui/primitives";
+import { authErrorCode, isCancelledSignIn, redirectErrorCode } from "@/features/auth/auth-errors";
 import { supabase } from "@/lib/supabase";
 import { isOAuthInFlight, useAuth } from "@/providers/AuthProvider";
 
@@ -8,23 +9,31 @@ import { isOAuthInFlight, useAuth } from "@/providers/AuthProvider";
 // email-confirmation link. OAuth sign-in exchanges its code in AuthProvider.
 export default function AuthCallback() {
   const { session } = useAuth();
-  const { code } = useLocalSearchParams<{ code?: string }>();
-  const [exchangeFailed, setFailed] = useState(false);
-  const failed = exchangeFailed || (!session && !code);
+  const { code, error, error_code } = useLocalSearchParams<{ code?: string; error?: string; error_code?: string }>();
+  const [exchangeError, setExchangeError] = useState("");
+  const errorCode = exchangeError || redirectErrorCode({ error, error_code });
+  const failed = Boolean(errorCode) || (!session && !code);
 
   useEffect(() => {
     if (session || !code) return;
     if (isOAuthInFlight()) {
       // AuthProvider is already exchanging this code; wait for the session.
-      const timer = setTimeout(() => setFailed(true), 15_000);
+      const timer = setTimeout(() => setExchangeError("unknown"), 15_000);
       return () => clearTimeout(timer);
     }
-    supabase.auth.exchangeCodeForSession(code).then(({ error }) => {
-      if (error) setFailed(true);
-    });
+    supabase.auth
+      .exchangeCodeForSession(code)
+      .then((result) => {
+        if (result.error) setExchangeError(authErrorCode(result.error) || "unknown");
+      })
+      .catch(() => setExchangeError("unknown"));
   }, [code, session]);
 
   if (session) return <Redirect href="/library" />;
-  if (failed) return <Redirect href="/sign-in" />;
+  if (failed) {
+    // The sign-in screen turns the code into a message. Cancelling stays silent.
+    const authError = isCancelledSignIn(errorCode) ? "" : errorCode;
+    return <Redirect href={authError ? { pathname: "/sign-in", params: { authError } } : "/sign-in"} />;
+  }
   return <LoadingView />;
 }

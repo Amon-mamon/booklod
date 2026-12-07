@@ -1,20 +1,27 @@
 "use client";
-import { useState } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { C } from "../../app/components/theme";
 import { LogoMark } from "../../app/components/ui/LogoMark";
 import { useRouter } from "next/navigation";
-import type { AuthMethod } from "../shared/types";
+import type { OAuthProvider } from "../shared/types";
+import { AlreadyRegisteredNotice, CodeForm, CredentialsForm, ForgotForm } from "./EmailAuthForms";
+import { useEmailAuth, type AuthStep } from "./useEmailAuth";
 
 interface AuthPageProps {
-  onSignIn: (provider: Exclude<AuthMethod, "Email">) => void;
-  onEmailAuth: (email: string, password: string, isSignUp: boolean) => Promise<void>;
-  signingIn: AuthMethod | null;
+  onSignIn: (provider: OAuthProvider) => void;
+  signingIn: OAuthProvider | null;
   authError: string;
-  authMessage: string;
+  clearAuthError: () => void;
   configurationError: string;
 }
+
+const HEADINGS: Record<AuthStep, { title: string; subtitle: string }> = {
+  credentials: { title: "Welcome to Booklod", subtitle: "Your books. Your reading. Your archive." },
+  confirm: { title: "Enter the code", subtitle: "Confirm your email to finish signing up." },
+  forgot: { title: "Forgot your password?", subtitle: "Enter your email and we'll send you a code." },
+  reset: { title: "Choose a new password", subtitle: "Enter the code from your email." },
+};
 
 export function GoogleG() {
   return (
@@ -36,134 +43,90 @@ export function AppleLogo() {
 }
 
 // ---------------------------------------------------------------------------
-// Auth page (Google / Apple SSO) — a dedicated page, not a modal
+// Auth page (Google / Apple SSO and email) — a dedicated page, not a modal
 // ---------------------------------------------------------------------------
-export function AuthPage({
-  onSignIn,
-  onEmailAuth,
-  signingIn,
-  authError,
-  authMessage,
-  configurationError,
-}: AuthPageProps) {
+export function AuthPage({ onSignIn, signingIn, authError, clearAuthError, configurationError }: AuthPageProps) {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [isSignUp, setIsSignUp] = useState(false);
+  const auth = useEmailAuth(clearAuthError);
+  const disabled = auth.busy || !!signingIn || !!configurationError;
+  const error = auth.error || authError;
+  const { title, subtitle } = HEADINGS[auth.step];
+
+  function signInWith(provider: OAuthProvider) {
+    auth.clearNotices();
+    onSignIn(provider);
+  }
 
   return (
     <div style={{ background: C.cream }} className="min-h-full flex flex-col items-center justify-center px-4 py-16">
       <div className="w-full max-w-sm text-center">
-        <LogoMark size={44} />
+        <div className="flex justify-center">
+          <LogoMark size={44} />
+        </div>
         <h1 className="text-xl font-bold mt-3" style={{ color: C.navy }}>
-          Welcome to Booklod
+          {title}
         </h1>
         <p className="text-sm mt-1.5" style={{ color: C.muted }}>
-          Your books. Your reading. Your archive.
+          {subtitle}
         </p>
 
-        <div className="space-y-3 mt-8 text-left">
-          <button
-            onClick={() => onSignIn("Google")}
-            disabled={!!signingIn || !!configurationError}
-            className="w-full flex items-center justify-center gap-2.5 rounded-xl py-3 text-sm font-medium bg-white disabled:opacity-60"
-            style={{ border: `1px solid ${C.tan}`, color: C.navy }}
-          >
-            {signingIn === "Google" ? <Loader2 size={16} className="animate-spin" /> : <GoogleG />}
-            Continue with Google
-          </button>
-          <button
-            onClick={() => onSignIn("Apple")}
-            disabled={!!signingIn || !!configurationError}
-            className="w-full flex items-center justify-center gap-2.5 rounded-xl py-3 text-sm font-medium text-white disabled:opacity-60"
-            style={{ background: C.navy }}
-          >
-            {signingIn === "Apple" ? <Loader2 size={16} className="animate-spin" /> : <AppleLogo />}
-            Continue with Apple
-          </button>
-        </div>
+        {auth.step === "credentials" && (
+          <>
+            <div className="space-y-3 mt-8 text-left">
+              <button
+                onClick={() => signInWith("Google")}
+                disabled={disabled}
+                className="w-full flex items-center justify-center gap-2.5 rounded-xl py-3 text-sm font-medium bg-white disabled:opacity-60"
+                style={{ border: `1px solid ${C.tan}`, color: C.navy }}
+              >
+                {signingIn === "Google" ? <Loader2 size={16} className="animate-spin" /> : <GoogleG />}
+                Continue with Google
+              </button>
+              <button
+                onClick={() => signInWith("Apple")}
+                disabled={disabled}
+                className="w-full flex items-center justify-center gap-2.5 rounded-xl py-3 text-sm font-medium text-white disabled:opacity-60"
+                style={{ background: C.navy }}
+              >
+                {signingIn === "Apple" ? <Loader2 size={16} className="animate-spin" /> : <AppleLogo />}
+                Continue with Apple
+              </button>
+            </div>
 
-        <div className="my-6 flex items-center gap-3 text-xs" style={{ color: C.muted }}>
-          <span className="h-px flex-1" style={{ background: C.tan }} />
-          or continue with email
-          <span className="h-px flex-1" style={{ background: C.tan }} />
-        </div>
-        <form
-          className="space-y-3 text-left"
-          onSubmit={(event) => {
-            event.preventDefault();
-            onEmailAuth(email, password, isSignUp);
-          }}
-        >
-          <label className="block text-xs font-medium" style={{ color: C.navy }}>
-            Email
-            <input
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className="mt-1 w-full rounded-xl border bg-white px-3 py-2.5 text-sm outline-none"
-              style={{ borderColor: C.tan }}
-              disabled={!!signingIn || !!configurationError}
-            />
-          </label>
-          <label className="block text-xs font-medium" style={{ color: C.navy }}>
-            Password
-            <input
-              type="password"
-              autoComplete={isSignUp ? "new-password" : "current-password"}
-              required
-              minLength={6}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="mt-1 w-full rounded-xl border bg-white px-3 py-2.5 text-sm outline-none"
-              style={{ borderColor: C.tan }}
-              disabled={!!signingIn || !!configurationError}
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={!!signingIn || !!configurationError}
-            className="w-full rounded-xl py-3 text-sm font-semibold text-white disabled:opacity-60"
-            style={{ background: C.green }}
-          >
-            {signingIn === "Email" ? (
-              <Loader2 size={16} className="mx-auto animate-spin" />
-            ) : isSignUp ? (
-              "Create account"
-            ) : (
-              "Sign in"
-            )}
-          </button>
-        </form>
-        <button
-          type="button"
-          onClick={() => setIsSignUp((current) => !current)}
-          className="mt-3 block mx-auto text-xs font-medium"
-          style={{ color: C.green }}
-        >
-          {isSignUp ? "Already have an account? Sign in" : "New to Booklod? Create an account"}
-        </button>
+            <div className="my-6 flex items-center gap-3 text-xs" style={{ color: C.muted }}>
+              <span className="h-px flex-1" style={{ background: C.tan }} />
+              or continue with email
+              <span className="h-px flex-1" style={{ background: C.tan }} />
+            </div>
+            <CredentialsForm auth={auth} disabled={disabled} />
+          </>
+        )}
+        {auth.step === "forgot" && <ForgotForm auth={auth} disabled={disabled} />}
+        {(auth.step === "confirm" || auth.step === "reset") && (
+          <CodeForm key={auth.step} auth={auth} disabled={disabled} />
+        )}
+
         {configurationError && (
           <p role="alert" className="mt-4 rounded-xl p-3 text-left text-xs" style={{ background: C.orangeT, color: C.navy }}>
             {configurationError}
           </p>
         )}
-        {authError && (
+        {error && (
           <p role="alert" className="mt-4 rounded-xl p-3 text-left text-xs" style={{ background: C.orangeT, color: C.navy }}>
-            {authError}
+            {error}
           </p>
         )}
-        {authMessage && (
+        {auth.alreadyRegistered && <AlreadyRegisteredNotice auth={auth} disabled={disabled} />}
+        {auth.message && (
           <p role="status" className="mt-4 rounded-xl p-3 text-left text-xs" style={{ background: C.greenT, color: C.navy }}>
-            {authMessage}
+            {auth.message}
           </p>
         )}
 
         <button
           onClick={() => router.push("/")}
-          className="block mx-auto text-sm font-medium mt-8"
+          disabled={auth.busy}
+          className="block mx-auto text-sm font-medium mt-8 disabled:opacity-60"
           style={{ color: C.green }}
         >
           ← Back to Booklod

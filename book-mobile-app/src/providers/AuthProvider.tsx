@@ -4,6 +4,9 @@ import type { Session } from "@supabase/supabase-js";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { configurationError } from "@/config/env";
+import { isCancelledSignIn, redirectErrorCode } from "@/features/auth/auth-errors";
+import { signUpResult, type SignUpResult } from "@/features/auth/sign-up-result";
+import { getAuthRedirectUrl } from "@/lib/auth-redirect";
 import { setPurchasesUser } from "@/lib/purchases";
 import { supabase } from "@/lib/supabase";
 
@@ -15,15 +18,16 @@ interface AuthContextValue {
   session: Session | null;
   ready: boolean;
   signInWithEmail: (email: string, password: string) => Promise<void>;
-  signUpWithEmail: (email: string, password: string) => Promise<{ needsConfirmation: boolean }>;
+  signUpWithEmail: (email: string, password: string) => Promise<SignUpResult>;
+  resendSignUpCode: (email: string) => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<void>;
   signInWithOAuth: (provider: OAuthProvider) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-// Add this URL to Supabase > Authentication > URL Configuration > Redirect URLs.
-export const authRedirectUrl = Linking.createURL("auth/callback");
+const authRedirectUrl = getAuthRedirectUrl();
 
 // While signInWithOAuth is exchanging its code, the deep link can also reach
 // the /auth/callback route (Android). The route must not exchange the same
@@ -72,13 +76,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signUpWithEmail = useCallback(async (email: string, password: string) => {
-    const { data, error } = await supabase.auth.signUp({
+    const response = await supabase.auth.signUp({
       email: email.trim(),
       password,
       options: { emailRedirectTo: authRedirectUrl },
     });
+    return signUpResult(response);
+  }, []);
+
+  const resendSignUpCode = useCallback(async (email: string) => {
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email,
+      options: { emailRedirectTo: authRedirectUrl },
+    });
     if (error) throw error;
-    return { needsConfirmation: !data.session };
+  }, []);
+
+  const requestPasswordReset = useCallback(async (email: string) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email);
+    if (error) throw error;
   }, []);
 
   const signInWithOAuth = useCallback(async (provider: OAuthProvider) => {
@@ -95,8 +112,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (result.type !== "success") return; // user cancelled
 
       const { queryParams } = Linking.parse(result.url);
-      const authError = queryParams?.error_description || queryParams?.error;
-      if (authError) throw new Error(String(authError));
+      const errorCode = redirectErrorCode(queryParams ?? {});
+      if (isCancelledSignIn(errorCode)) return; // said no on the Google or Apple page
+      if (errorCode) throw Object.assign(new Error("Sign-in failed."), { code: errorCode });
       const code = queryParams?.code;
       if (typeof code !== "string") throw new Error("Sign-in did not return an authorization code.");
       const exchange = await supabase.auth.exchangeCodeForSession(code);
@@ -112,8 +130,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ session, ready, signInWithEmail, signUpWithEmail, signInWithOAuth, signOut }),
-    [session, ready, signInWithEmail, signUpWithEmail, signInWithOAuth, signOut],
+    () => ({
+      session,
+      ready,
+      signInWithEmail,
+      signUpWithEmail,
+      resendSignUpCode,
+      requestPasswordReset,
+      signInWithOAuth,
+      signOut,
+    }),
+    [
+      session,
+      ready,
+      signInWithEmail,
+      signUpWithEmail,
+      resendSignUpCode,
+      requestPasswordReset,
+      signInWithOAuth,
+      signOut,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

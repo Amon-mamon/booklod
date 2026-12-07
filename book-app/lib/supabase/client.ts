@@ -9,7 +9,7 @@ export function isSupabaseConfigured() {
   );
 }
 
-export function getSupabaseClient() {
+function getConfig() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -19,9 +19,27 @@ export function getSupabaseClient() {
     );
   }
 
+  return { url, anonKey };
+}
+
+export function getSupabaseClient() {
   if (!client) {
+    const { url, anonKey } = getConfig();
     client = createClient(url, anonKey);
   }
 
   return client;
+}
+
+/** A separate in-memory client for the password reset. It never touches the site's session. */
+export function createTemporaryClient() {
+  const { url, anonKey } = getConfig();
+  return createClient(url, anonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      storageKey: "booklod-password-reset",
+    },
+  });
 }

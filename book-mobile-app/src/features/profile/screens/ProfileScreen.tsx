@@ -15,6 +15,7 @@ import { TextField } from "@/components/ui/TextField";
 import { PlanCard } from "@/features/billing/components/PlanCard";
 import { useLibrary } from "@/features/library/hooks/useLibrary";
 import { pickCompressedImage } from "@/lib/images";
+import { describeAuthError } from "@/features/auth/auth-errors";
 import { useAuth } from "@/providers/AuthProvider";
 import { useToast } from "@/providers/ToastProvider";
 import { C, radius } from "@/theme";
@@ -106,7 +107,7 @@ function ProfileContent({ profile }: { profile: BooklodProfile }) {
     try {
       await signOut(); // AuthProvider clears the cache when the session ends
     } catch (e) {
-      toast(errorMessage(e, "Unable to sign out."), "error");
+      toast(describeAuthError(e, "We couldn't sign you out. Please try again.").message, "error");
       setSigningOut(false);
     }
   }

@@ -82,7 +82,7 @@ export interface ToastMessage {
   id: number;
 }
 
-export type AuthMethod = "Google" | "Apple" | "Email";
+export type OAuthProvider = "Google" | "Apple";
 
 export function getErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error) return error.message;

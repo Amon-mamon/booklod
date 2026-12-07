@@ -72,3 +72,14 @@ supabase migration new short_description    # creates migrations/<timestamp>_sho
 - **Never edit a file that has already been applied** to production. Add a new file instead.
 - Keep each file safe to re-run where possible (`if not exists`, `drop policy if exists` before `create policy`, `create or replace function`).
 - Every new table: `enable row level security` plus explicit policies. `security definer` functions: `set search_path = ''`, check the caller, revoke `execute` from `public`/`anon` unless intended.
+
+## Email templates
+
+[`templates/`](templates/) holds the emails Supabase Auth sends. Migrations don't install them. Paste each into **Supabase → Authentication → Emails** before releasing the apps, because both apps ask for the code (`{{ .Token }}`) and the default templates only contain a link.
+
+| Supabase template | File | Subject |
+|---|---|---|
+| Confirm sign up | `confirm-signup.html` | Your Booklod confirmation code |
+| Reset password | `reset-password.html` | Reset your Booklod password |
+
+Also needed: custom SMTP, **Confirm email** on, a code length of 6 to 10, and "require current password when updating" off (confirming a sign-up sets the password).
