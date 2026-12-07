@@ -2,11 +2,8 @@ import type PurchasesType from "react-native-purchases";
 
 // Make purchases "available": a key, a native platform, not Expo Go.
 jest.mock("@/config/env", () => ({ env: { revenueCatIosKey: "appl_test", revenueCatAndroidKey: "goog_test" } }));
-jest.mock("expo-constants", () => ({
-  __esModule: true,
-  default: { executionEnvironment: "standalone", expoConfig: {} },
-  ExecutionEnvironment: { StoreClient: "storeClient", Standalone: "standalone", Bare: "bare" },
-}));
+jest.mock("expo", () => ({ isRunningInExpoGo: () => false }));
+jest.mock("expo-constants", () => ({ __esModule: true, default: { expoConfig: {} } }));
 
 let mocked: jest.Mocked<typeof PurchasesType>;
 const pkg = { identifier: "$rc_annual", product: { identifier: "booklod_premium_yearly" } } as never;

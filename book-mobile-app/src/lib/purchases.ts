@@ -7,7 +7,8 @@
 // Purchases need a development/store build. On web, in Expo Go, or without a
 // public SDK key everything here is a safe no-op and `purchasesAvailable` is false.
 import { Linking, Platform } from "react-native";
-import Constants, { ExecutionEnvironment } from "expo-constants";
+import { isRunningInExpoGo } from "expo";
+import Constants from "expo-constants";
 import Purchases, {
   PRODUCT_CATEGORY,
   PURCHASES_ERROR_CODE,
@@ -25,7 +26,7 @@ export const SLOT_PACKS = [
 ] as const;
 
 const apiKey = Platform.OS === "ios" ? env.revenueCatIosKey : Platform.OS === "android" ? env.revenueCatAndroidKey : "";
-const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+const isExpoGo = isRunningInExpoGo();
 
 export const purchasesAvailable = Boolean(apiKey) && !isExpoGo && (Platform.OS === "ios" || Platform.OS === "android");
 
