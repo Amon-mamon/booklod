@@ -1,7 +1,11 @@
+import type { ComponentRef, Ref } from "react";
 import { StyleSheet, TextInput, type TextInputProps } from "react-native";
 import { C, fonts, radius } from "@/theme";
 
+export type TextFieldRef = ComponentRef<typeof TextInput>;
+
 interface TextFieldProps extends TextInputProps {
+  ref?: Ref<TextFieldRef>;
   invalid?: boolean;
 }
 

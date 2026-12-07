@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Loader2, Plus, Search, Trash2 } from "lucide-react";
 import { C } from "../../app/components/theme";
 import { ConfirmModal } from "../../app/components/ui/ConfirmModal";
-import { getErrorMessage, type ToastMessage } from "../shared/types";
+import { getErrorMessage } from "../shared/types";
 import { formatPrice, intervalLabel } from "../profile/data/profile-repository";
 import {
   adminApi,
@@ -14,11 +14,12 @@ import {
   type AdminUserDetail,
   type AdminUserSummary,
 } from "./admin-api";
+import { Card, ErrorBox, GhostButton, PAGE_SIZE, Pager, type Toast } from "./admin-ui";
+import { ReportsTab } from "./ReportsTab";
+import { useAdminReports } from "./useAdminReports";
+import { reportsTabLabel } from "../reports/report-rules";
 
-type Toast = (message: string, type?: ToastMessage["type"]) => void;
-type Tab = "users" | "plans" | "settings";
-
-const PAGE_SIZE = 25;
+type Tab = "users" | "plans" | "reports" | "settings";
 
 // ---------------------------------------------------------------------------
 // Small form primitives
@@ -45,14 +46,6 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
   );
 }
 
-function Card({ children }: { children: ReactNode }) {
-  return (
-    <div className="rounded-2xl bg-white p-4 mb-4" style={{ border: `1px solid ${C.tan}` }}>
-      {children}
-    </div>
-  );
-}
-
 function PrimaryButton({ children, busy, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { busy?: boolean }) {
   return (
     <button
@@ -64,31 +57,6 @@ function PrimaryButton({ children, busy, ...props }: React.ButtonHTMLAttributes<
       {busy && <Loader2 size={13} className="animate-spin" />}
       {children}
     </button>
-  );
-}
-
-function GhostButton({ children, danger, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { danger?: boolean }) {
-  return (
-    <button
-      {...props}
-      className="rounded-full px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
-      style={{ background: danger ? "#FDECEC" : C.navyT, color: danger ? "#B23A3A" : C.navy }}
-    >
-      {children}
-    </button>
-  );
-}
-
-function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
-  return (
-    <div role="alert" className="text-xs rounded-lg px-3 py-2 mb-3" style={{ background: "#FDECEC", color: "#B23A3A" }}>
-      {message}{" "}
-      {onRetry && (
-        <button onClick={onRetry} className="underline font-semibold">
-          Retry
-        </button>
-      )}
-    </div>
   );
 }
 
@@ -105,6 +73,7 @@ const localDay = (iso: string | null | undefined) => {
 // ---------------------------------------------------------------------------
 export function AdminPage({ currentUserId, showToast }: { currentUserId: string; showToast: Toast }) {
   const [tab, setTab] = useState<Tab>("users");
+  const reports = useAdminReports();
   const [plans, setPlans] = useState<AdminPlan[]>([]);
   const [plansError, setPlansError] = useState("");
   const [plansLoading, setPlansLoading] = useState(true);
@@ -135,17 +104,20 @@ export function AdminPage({ currentUserId, showToast }: { currentUserId: string;
   return (
     <div className="max-w-xl mx-auto pb-10">
       <h2 className="text-xl font-semibold mb-4" style={{ color: C.navy }}>Admin</h2>
-      <div role="tablist" className="inline-flex rounded-full p-1 mb-5" style={{ background: C.navyT }}>
-        {(["users", "plans", "settings"] as Tab[]).map((t) => (
+      <div role="tablist" className="inline-flex max-w-full overflow-x-auto rounded-full p-1 mb-5" style={{ background: C.navyT }}>
+        {(["users", "plans", "reports", "settings"] as Tab[]).map((t) => (
           <button
             key={t}
             role="tab"
             aria-selected={tab === t}
-            onClick={() => setTab(t)}
-            className="rounded-full px-4 py-1.5 text-xs font-semibold capitalize"
+            onClick={() => {
+              setTab(t);
+              if (t === "reports" && tab !== "reports") reports.reload();
+            }}
+            className="rounded-full px-3 sm:px-4 py-1.5 text-xs font-semibold capitalize whitespace-nowrap"
             style={{ background: tab === t ? "white" : "transparent", color: C.navy }}
           >
-            {t}
+            {t === "reports" ? reportsTabLabel(reports.openCount) : t}
           </button>
         ))}
       </div>
@@ -154,6 +126,7 @@ export function AdminPage({ currentUserId, showToast }: { currentUserId: string;
       {tab === "plans" && (
         <PlansTab plans={plans} loading={plansLoading} error={plansError} reload={reloadPlans} showToast={showToast} />
       )}
+      {tab === "reports" && <ReportsTab reports={reports} showToast={showToast} />}
       {tab === "settings" && <SettingsTab showToast={showToast} />}
     </div>
   );
@@ -290,19 +263,7 @@ function UsersTab({ currentUserId, plans, showToast }: { currentUserId: string; 
         )}
       </div>
 
-      {total > PAGE_SIZE && (
-        <div className="flex items-center justify-between mt-3 text-xs" style={{ color: C.muted }}>
-          <GhostButton disabled={offset === 0} onClick={() => goTo(Math.max(0, offset - PAGE_SIZE))}>
-            <ChevronLeft size={13} /> Prev
-          </GhostButton>
-          <span>
-            {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} of {total}
-          </span>
-          <GhostButton disabled={offset + PAGE_SIZE >= total} onClick={() => goTo(offset + PAGE_SIZE)}>
-            Next <ChevronRight size={13} />
-          </GhostButton>
-        </div>
-      )}
+      <Pager offset={offset} total={total} onChange={goTo} />
     </div>
   );
 }

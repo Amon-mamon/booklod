@@ -1,5 +1,7 @@
 import type {
   AdminPlan,
+  AdminReport,
+  AdminReportList,
   AdminUserDetail,
   AdminUserSummary,
   AppSettings,
@@ -12,6 +14,9 @@ import type {
   LibrarySnapshot,
   ProfilePatch,
   ReadingDigest,
+  ReportFilter,
+  ReportInput,
+  ReportStatus,
   SharedShelf,
 } from "@/types/booklod";
 import { apiRequest } from "./client";
@@ -55,6 +60,10 @@ export const billingApi = {
   sync: () => apiRequest<{ profile: BooklodProfile }>("POST", "/billing/sync"),
 };
 
+export const reportsApi = {
+  send: (report: ReportInput) => apiRequest<{ report: { id: string; createdAt: string } }>("POST", "/reports", { body: { report } }),
+};
+
 export const catalogApi = {
   plans: () => apiRequest<{ plans: Plan[] }>("GET", "/plans", { auth: false }),
   settings: () => apiRequest<{ settings: AppSettings }>("GET", "/settings", { auth: false }),
@@ -77,6 +86,11 @@ export const adminApi = {
   updatePlan: (id: string, body: Record<string, unknown>) =>
     apiRequest<{ plan: AdminPlan }>("PATCH", `/admin/plans/${encodeURIComponent(id)}`, { body }),
   deletePlan: (id: string) => apiRequest<void>("DELETE", `/admin/plans/${encodeURIComponent(id)}`),
+
+  listReports: (status: ReportFilter, limit: number, offset: number) =>
+    apiRequest<AdminReportList>("GET", "/admin/reports", { query: { status, limit, offset } }),
+  setReportStatus: (id: string, status: ReportStatus) =>
+    apiRequest<{ report: AdminReport }>("PATCH", `/admin/reports/${encodeURIComponent(id)}`, { body: { status } }),
 
   getSettings: () => apiRequest<{ settings: AppSettings }>("GET", "/admin/settings"),
   updateSettings: (body: Partial<AppSettings>) => apiRequest<{ settings: AppSettings }>("PATCH", "/admin/settings", { body }),

@@ -1,4 +1,5 @@
 import { apiFetch } from "../shared/api-client";
+import type { AdminReport, AdminReportList, ReportFilter, ReportStatus } from "../reports/types";
 
 export interface AdminUserSummary {
   id: string;
@@ -84,6 +85,13 @@ export const adminApi = {
   updatePlan: (id: string, body: Record<string, unknown>) =>
     apiFetch<{ plan: AdminPlan }>(`/api/v1/admin/plans/${encodeURIComponent(id)}`, { method: "PATCH", body: json(body) }),
   deletePlan: (id: string) => apiFetch<void>(`/api/v1/admin/plans/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+  listReports: (status: ReportFilter, limit: number, offset: number) =>
+    apiFetch<AdminReportList>(
+      `/api/v1/admin/reports?${new URLSearchParams({ status, limit: String(limit), offset: String(offset) })}`,
+    ),
+  setReportStatus: (id: string, status: ReportStatus) =>
+    apiFetch<{ report: AdminReport }>(`/api/v1/admin/reports/${encodeURIComponent(id)}`, { method: "PATCH", body: json({ status }) }),
 
   getSettings: () => apiFetch<{ settings: AdminSettings }>("/api/v1/admin/settings"),
   updateSettings: (body: Partial<AdminSettings>) =>

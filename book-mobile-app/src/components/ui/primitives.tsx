@@ -110,6 +110,7 @@ export function Choice({
   style,
   rounded = "md",
   small,
+  role = "button",
 }: {
   label: string;
   active: boolean;
@@ -119,13 +120,15 @@ export function Choice({
   style?: StyleProp<ViewStyle>;
   rounded?: "md" | "pill";
   small?: boolean;
+  /** "radio" for a choice in a form, inside a View with accessibilityRole="radiogroup". */
+  role?: "button" | "radio";
 }) {
   const fg = active ? C.white : C.navy;
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
+      accessibilityRole={role}
+      accessibilityState={role === "radio" ? { checked: active } : { selected: active }}
       style={[
         styles.choice,
         {

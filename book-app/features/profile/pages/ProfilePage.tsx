@@ -1,6 +1,6 @@
 "use client";
 import { useState, useRef } from "react";
-import { Loader2, Camera, LogOut, Sparkles, ChevronRight, MessageSquare, HelpCircle, Shield, FileText, ShieldCheck } from "lucide-react";
+import { Loader2, Camera, LogOut, Sparkles, ChevronRight, HelpCircle, Shield, FileText, ShieldCheck, Flag } from "lucide-react";
 import { C } from "../../../app/components/theme";
 import { ConfirmModal } from "../../../app/components/ui/ConfirmModal";
 import { Pill } from "../../../app/components/ui/Pill";
@@ -9,7 +9,9 @@ import { useRouter } from "next/navigation";
 import { DEFAULT_NOTIFICATIONS, compressImageFile } from "../../shared/shared";
 import { publishMyShelf, unpublishMyShelf, type ProfilePatch } from "../data/profile-repository";
 import { NavRow, ToggleRow } from "../components/ProfileControls";
-import { FeedbackModal, HelpModal } from "../components/SupportModals";
+import { HelpModal } from "../components/SupportModals";
+import { ReportModal } from "../../reports/components/ReportModal";
+import { EMPTY_REPORT } from "../../reports/report-rules";
 import { DeleteAccountModal } from "../components/AccountModals";
 import { PlanCard } from "../components/PlanCard";
 import { ViewSharedShelfModal } from "../components/SharedShelfModal";
@@ -43,8 +45,9 @@ export function ProfilePage({
   const router = useRouter();
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(profile?.name || "");
-  const [showFeedback, setShowFeedback] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [showReport, setShowReport] = useState(false);
+  const [reportDraft, setReportDraft] = useState(EMPTY_REPORT);
   const [showDelete, setShowDelete] = useState(false);
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
   const [showViewShared, setShowViewShared] = useState(false);
@@ -332,8 +335,8 @@ export function ProfilePage({
 
         <SectionHeading>Feedback & Support</SectionHeading>
         <div className="rounded-2xl bg-white overflow-hidden mb-5" style={{ border: `1px solid ${C.tan}` }}>
-          <NavRow icon={MessageSquare} label="Suggestions & Feedback" onClick={() => setShowFeedback(true)} />
-          <NavRow icon={HelpCircle} label="Help & Support" onClick={() => setShowHelp(true)} last />
+          <NavRow icon={HelpCircle} label="Help & Support" onClick={() => setShowHelp(true)} />
+          <NavRow icon={Flag} label="Report a problem or share an idea" onClick={() => setShowReport(true)} last />
         </div>
 
         <SectionHeading>About</SectionHeading>
@@ -346,7 +349,7 @@ export function ProfilePage({
           <>
             <SectionHeading>Admin</SectionHeading>
             <div className="rounded-2xl bg-white overflow-hidden mb-5" style={{ border: `1px solid ${C.tan}` }}>
-              <NavRow icon={ShieldCheck} label="Admin: users, plans & settings" onClick={() => router.push("/app/admin")} last />
+              <NavRow icon={ShieldCheck} label="Admin: users, plans, reports & settings" onClick={() => router.push("/app/admin")} last />
             </div>
           </>
         )}
@@ -358,8 +361,19 @@ export function ProfilePage({
         </div>
       </div>
 
-      {showFeedback && <FeedbackModal onClose={() => setShowFeedback(false)} />}
-      {showHelp && <HelpModal onClose={() => setShowHelp(false)} supportEmail={supportEmail} />}
+      {showHelp && (
+        <HelpModal
+          onClose={() => setShowHelp(false)}
+          onReport={() => {
+            setShowHelp(false);
+            setShowReport(true);
+          }}
+          supportEmail={supportEmail}
+        />
+      )}
+      {showReport && (
+        <ReportModal draft={reportDraft} onDraftChange={setReportDraft} onClose={() => setShowReport(false)} />
+      )}
       {showViewShared && <ViewSharedShelfModal onClose={() => setShowViewShared(false)} />}
       {showDelete && (
         <DeleteAccountModal

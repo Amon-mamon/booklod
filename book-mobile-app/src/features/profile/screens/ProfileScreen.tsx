@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { Image } from "expo-image";
 import * as Clipboard from "expo-clipboard";
 import * as WebBrowser from "expo-web-browser";
-import { Camera, FileText, HelpCircle, Info, LogOut, MessageSquare, Shield, ShieldCheck } from "lucide-react-native";
+import { Camera, FileText, Flag, HelpCircle, Info, LogOut, Shield, ShieldCheck } from "lucide-react-native";
 import { errorMessage } from "@/api/client";
 import { env } from "@/config/env";
 import { AppHeader, Screen } from "@/components/layout/Screen";
@@ -21,10 +21,10 @@ import { useToast } from "@/providers/ToastProvider";
 import { C, radius } from "@/theme";
 import type { BooklodProfile } from "@/types/booklod";
 import { NavRow, ToggleRow } from "../components/Rows";
-import { DeleteDataSheet, FeedbackSheet, HelpSheet } from "../components/ProfileSheets";
+import { DeleteDataSheet, SupportSheet, type SupportView } from "../components/ProfileSheets";
 import { useAppSettings, useDeleteAccountData, useIsAdmin, useProfile, useShareShelf, useUpdateProfile } from "../hooks/useProfile";
 
-type SheetName = "delete" | "feedback" | "help" | "signout" | null;
+type SheetName = "delete" | "support" | "signout" | null;
 
 export function ProfileScreen() {
   const { data: profile, isLoading, error, refetch } = useProfile();
@@ -50,6 +50,7 @@ function ProfileContent({ profile }: { profile: BooklodProfile }) {
   const deleteData = useDeleteAccountData();
 
   const [sheet, setSheet] = useState<SheetName>(null);
+  const [supportView, setSupportView] = useState<SupportView>("help");
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(profile.name);
   const [uploading, setUploading] = useState(false);
@@ -116,6 +117,11 @@ function ProfileContent({ profile }: { profile: BooklodProfile }) {
     await deleteData.mutateAsync();
     setSheet(null);
     await signOut().catch(() => {});
+  }
+
+  function openSupport(view: SupportView) {
+    setSupportView(view);
+    setSheet("support");
   }
 
   const openWeb = (path: string) => WebBrowser.openBrowserAsync(`${env.webUrl}${path}`);
@@ -239,8 +245,8 @@ function ProfileContent({ profile }: { profile: BooklodProfile }) {
 
       <SectionHeading>Feedback & Support</SectionHeading>
       <Card style={styles.group}>
-        <NavRow icon={MessageSquare} label="Suggestions & Feedback" onPress={() => setSheet("feedback")} />
-        <NavRow icon={HelpCircle} label="Help & Support" onPress={() => setSheet("help")} last />
+        <NavRow icon={HelpCircle} label="Help & Support" onPress={() => openSupport("help")} />
+        <NavRow icon={Flag} label="Report a problem or share an idea" onPress={() => openSupport("report")} last />
       </Card>
 
       <SectionHeading>About</SectionHeading>
@@ -254,7 +260,7 @@ function ProfileContent({ profile }: { profile: BooklodProfile }) {
         <>
           <SectionHeading>Admin</SectionHeading>
           <Card style={styles.group}>
-            <NavRow icon={ShieldCheck} label="Users, plans & settings" onPress={() => router.push("/admin")} last />
+            <NavRow icon={ShieldCheck} label="Users, plans, reports & settings" onPress={() => router.push("/admin")} last />
           </Card>
         </>
       ) : null}
@@ -266,8 +272,13 @@ function ProfileContent({ profile }: { profile: BooklodProfile }) {
       </Card>
 
       <DeleteDataSheet visible={sheet === "delete"} onClose={() => setSheet(null)} onConfirm={handleDelete} />
-      <FeedbackSheet visible={sheet === "feedback"} onClose={() => setSheet(null)} />
-      <HelpSheet visible={sheet === "help"} onClose={() => setSheet(null)} supportEmail={settings?.support_email} />
+      <SupportSheet
+        visible={sheet === "support"}
+        view={supportView}
+        onReport={() => setSupportView("report")}
+        onClose={() => setSheet(null)}
+        supportEmail={settings?.support_email}
+      />
       <ConfirmSheet
         visible={sheet === "signout"}
         title="Sign out of Booklod?"

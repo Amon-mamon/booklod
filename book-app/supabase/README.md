@@ -21,13 +21,14 @@ The database is built from the files in [`migrations/`](migrations/), **in filen
 | 15 | `20261205000008_pricing_footnote.sql` | new pricing footnote text |
 | 16 | `20261205000009_service_role_grants.sql` | gives the server key (service role) table access; this project was created without Supabase's default grants |
 | 17 | `20261207000001_rename_to_booklod.sql` | corrects the name to Booklod in plans, store product ids (`booklod_…`), settings and function messages |
+| 18 | `20261207000002_reports.sql` | `reports` table (bug reports, ideas) + `admin_list_reports`, `admin_set_report_status` (service role only) |
 
-Files 1–7 are what your Supabase project already has. Files 8–15 are the pricing and in-app purchase update. File 16 fixes server table access. File 17 corrects the app name.
+Files 1–7 are what your Supabase project already has. Files 8–15 are the pricing and in-app purchase update. File 16 fixes server table access. File 17 corrects the app name. File 18 adds user reports.
 
 ## Applying them
 
 ### New, empty Supabase project
-Run **all** files, 1 → 17, in order.
+Run **all** files, 1 → 18, in order.
 - **CLI:** `supabase link` to the new project, then `supabase db push`. **Skip the `migration repair` command below**: it would mark files 1–7 as done without creating their tables.
 - **SQL editor:** paste each file in order, starting with `20261101000000_core_tables.sql`. Stop at the first error.
 
@@ -60,10 +61,10 @@ supabase db push           # applies only the new ones, in order
 ```
 
 ### Option B: SQL editor (no CLI)
-Open each new file in order (8 → 17), paste it into **Supabase → SQL Editor**, run it, and check for errors before the next one.
+Open each new file in order (8 → 18), paste it into **Supabase → SQL Editor**, run it, and check for errors before the next one.
 
 ### Try it on a test project first
-Files 8–17 delete the old plans and their subscriptions (test data) and rewrite several functions. Run them on a separate Supabase test project (or `supabase start` locally, which needs Docker) before production.
+Files 8–18 delete the old plans and their subscriptions (test data) and rewrite several functions. Run them on a separate Supabase test project (or `supabase start` locally, which needs Docker) before production.
 
 ## Adding a new migration
 ```bash

@@ -39,6 +39,8 @@ export const RATE_LIMITS = {
    * of the webhook secret.
    */
   webhook: { name: "webhook", limit: 300, windowMs: 60_000 },
+  /** POST /reports, per user, on top of the write limit. */
+  report: { name: "report", limit: 5, windowMs: 60 * 60_000 },
 } satisfies Record<string, RateLimitRule>;
 
 function sweep(now: number) {
@@ -74,7 +76,8 @@ export function clientIp(request: Request): string {
 }
 
 function tooMany(seconds: number): ApiError {
-  return new ApiError("rate_limited", `Too many requests. Try again in ${seconds} seconds.`);
+  const wait = seconds < 120 ? `${seconds} seconds` : `${Math.ceil(seconds / 60)} minutes`;
+  return new ApiError("rate_limited", `Too many requests. Try again in ${wait}.`);
 }
 
 /** Throws a 429 ApiError once `subject` passes the rule's limit for this window. */

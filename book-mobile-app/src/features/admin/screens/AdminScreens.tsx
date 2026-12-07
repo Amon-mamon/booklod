@@ -11,15 +11,18 @@ import { Banner, Card, Choice, EmptyState, FieldLabel, LoadingView, SectionHeadi
 import { ConfirmSheet } from "@/components/ui/Sheet";
 import { TextField } from "@/components/ui/TextField";
 import { formatPrice, intervalLabel } from "@/features/profile/hooks/useProfile";
+import { reportsTabLabel } from "@/features/reports/report-rules";
 import { useToast } from "@/providers/ToastProvider";
 import { C } from "@/theme";
 import type { AdminPlan, AdminUserDetail, AppSettings, BillingInterval } from "@/types/booklod";
+import { ReportsTab } from "../components/ReportsTab";
 import {
   ADMIN_PAGE_SIZE,
   centsToInput,
   inputToCents,
   useAdminMutation,
   useAdminPlans,
+  useAdminReports,
   useAdminSettings,
   useAdminUser,
   useAdminUsers,
@@ -80,22 +83,26 @@ const localDay = (iso: string | null | undefined) => {
 };
 
 // ---------------------------------------------------------------------------
-// Admin home: Users / Plans / Settings
+// Admin home: Users / Plans / Reports / Settings
 // ---------------------------------------------------------------------------
-type Tab = "users" | "plans" | "settings";
+type Tab = "users" | "plans" | "reports" | "settings";
 
 export function AdminHomeScreen() {
   const [tab, setTab] = useState<Tab>("users");
+  // The first page of open reports, which the Reports tab starts on. Here for the count.
+  const { data: openReports } = useAdminReports("open", 0);
+  const label = (t: Tab) => (t === "reports" ? reportsTabLabel(openReports?.openCount) : t[0].toUpperCase() + t.slice(1));
   return (
     <Screen>
       <BackHeader title="Admin" />
       <View style={styles.tabs}>
-        {(["users", "plans", "settings"] as Tab[]).map((t) => (
-          <Choice key={t} label={t[0].toUpperCase() + t.slice(1)} active={tab === t} onPress={() => setTab(t)} rounded="pill" small style={{ flex: 1 }} />
+        {(["users", "plans", "reports", "settings"] as Tab[]).map((t) => (
+          <Choice key={t} label={label(t)} active={tab === t} onPress={() => setTab(t)} rounded="pill" small style={styles.tab} />
         ))}
       </View>
       {tab === "users" && <UsersTab />}
       {tab === "plans" && <PlansTab />}
+      {tab === "reports" && <ReportsTab />}
       {tab === "settings" && <SettingsTab />}
     </Screen>
   );
@@ -625,7 +632,8 @@ function PlanForm({ plan }: { plan: AdminPlan | null }) {
 }
 
 const styles = StyleSheet.create({
-  tabs: { flexDirection: "row", gap: 8, marginBottom: 16 },
+  tabs: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 16 },
+  tab: { flexGrow: 1, paddingHorizontal: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   divider: { borderBottomWidth: 1, borderBottomColor: C.tan },
   form: { padding: 16, marginBottom: 16 },

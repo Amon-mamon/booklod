@@ -1,5 +1,5 @@
 import { ApiError } from "./http";
-import { PLAN_ID_PATTERN } from "./validation";
+import { PLAN_ID_PATTERN, UUID_PATTERN } from "./validation";
 
 function bad(message: string): never {
   throw new ApiError("bad_request", message);
@@ -241,15 +241,48 @@ export interface UserListQuery {
   offset: number;
 }
 
-export function parseUserListQuery(params: URLSearchParams): UserListQuery {
-  const search = (params.get("search") || "").trim();
-  if (search.length > 100) bad("\"search\" must be at most 100 characters.");
+function parsePaging(params: URLSearchParams): { limit: number; offset: number } {
   const limit = Number(params.get("limit") || 50);
   const offset = Number(params.get("offset") || 0);
   if (!Number.isInteger(limit) || limit < 1 || limit > 200) bad("\"limit\" must be 1-200.");
   if (!Number.isInteger(offset) || offset < 0 || offset > 1_000_000) bad("\"offset\" must be 0 or more.");
+  return { limit, offset };
+}
+
+export function parseUserListQuery(params: URLSearchParams): UserListQuery {
+  const search = (params.get("search") || "").trim();
+  if (search.length > 100) bad("\"search\" must be at most 100 characters.");
   // Escape LIKE wildcards so the search is literal.
-  return { search: search.replace(/[\\%_]/g, (c) => `\\${c}`), limit, offset };
+  return { search: search.replace(/[\\%_]/g, (c) => `\\${c}`), ...parsePaging(params) };
+}
+
+// ---------------------------------------------------------------------------
+// Reports
+// ---------------------------------------------------------------------------
+export const REPORT_STATUSES = ["open", "resolved"] as const;
+export type ReportStatus = (typeof REPORT_STATUSES)[number];
+const REPORT_FILTERS = [...REPORT_STATUSES, "all"] as const;
+
+export interface ReportListQuery {
+  status: (typeof REPORT_FILTERS)[number];
+  limit: number;
+  offset: number;
+}
+
+export function parseReportId(id: string): string {
+  if (!UUID_PATTERN.test(id)) bad("Invalid report id.");
+  return id.toLowerCase();
+}
+
+export function parseReportListQuery(params: URLSearchParams): ReportListQuery {
+  const status = oneOf({ status: params.get("status") || undefined }, "status", REPORT_FILTERS) ?? "open";
+  return { status, ...parsePaging(params) };
+}
+
+export function parseReportPatch(raw: unknown): { status: ReportStatus } {
+  const status = oneOf(requireObject(raw), "status", REPORT_STATUSES);
+  if (status === undefined) bad("\"status\" is required.");
+  return { status };
 }
 
 // ---------------------------------------------------------------------------

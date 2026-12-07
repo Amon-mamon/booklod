@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Linking, View } from "react-native";
-import { Check } from "lucide-react-native";
 import { errorMessage } from "@/api/client";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { TextField } from "@/components/ui/TextField";
+import { ReportForm } from "@/features/reports/components/ReportForm";
+import { useSendReport } from "@/features/reports/hooks/useReports";
+import { EMPTY_REPORT } from "@/features/reports/report-rules";
 import { C, radius } from "@/theme";
 
 interface SheetProps {
@@ -68,55 +70,42 @@ export function DeleteDataSheet({ visible, onClose, onConfirm }: SheetProps & { 
   );
 }
 
-export function FeedbackSheet({ visible, onClose }: SheetProps) {
-  const [text, setText] = useState("");
-  const [sent, setSent] = useState(false);
-  function close() {
-    setText("");
-    setSent(false);
-    onClose();
-  }
-  return (
-    <Sheet visible={visible} onClose={close}>
-      {sent ? (
-        <View style={{ alignItems: "center", paddingVertical: 16 }}>
-          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.greenT, alignItems: "center", justifyContent: "center", marginBottom: 12 }}>
-            <Check size={18} color={C.green} />
-          </View>
-          <AppText weight="medium">Thanks for the feedback!</AppText>
-          <Button label="Close" variant="ghost" onPress={close} />
-        </View>
-      ) : (
-        <>
-          <AppText weight="semibold" size={16}>
-            Suggestions & Feedback
-          </AppText>
-          <AppText size={12} color={C.muted} style={{ marginBottom: 12 }}>
-            Tell us what&apos;s working, what&apos;s not, or what you&apos;d like to see.
-          </AppText>
-          <TextField value={text} onChangeText={setText} multiline maxLength={2000} placeholder="Type your feedback..." autoFocus />
-          <AppText size={11} color={C.faint} style={{ marginTop: 6 }}>
-            This preview doesn&apos;t send feedback anywhere yet — this is a placeholder for where it would go.
-          </AppText>
-          <View style={{ flexDirection: "row", gap: 8, marginTop: 16 }}>
-            <Button label="Cancel" variant="outline" onPress={close} style={{ flex: 1 }} />
-            <Button label="Submit" onPress={() => text.trim() && setSent(true)} disabled={!text.trim()} style={{ flex: 1 }} />
-          </View>
-        </>
-      )}
-    </Sheet>
-  );
-}
-
 const HELP_ITEMS = [
   { title: "Adding a book", body: "Tap the + button, search by title, and select a match — or enter details manually." },
   { title: "Tracking what you own", body: "Set a book's ownership to Have It, Lent Out, Given Away, or No Longer Have It from its detail page." },
   { title: "Your reading digest", body: "The Digest tab shows what you've finished, what's in progress, and a month-by-month view." },
 ];
 
-export function HelpSheet({ visible, onClose, supportEmail }: SheetProps & { supportEmail?: string }) {
+export type SupportView = "help" | "report";
+
+interface SupportSheetProps extends SheetProps {
+  view: SupportView;
+  onReport: () => void;
+  supportEmail?: string;
+}
+
+/**
+ * Help & Support and "Report a problem". They share one sheet because iOS can fail to
+ * open a second modal while the first is closing.
+ */
+export function SupportSheet({ visible, onClose, view, onReport, supportEmail }: SupportSheetProps) {
+  // Kept here so an unsent report is still there after closing the sheet.
+  const [draft, setDraft] = useState(EMPTY_REPORT);
+  const send = useSendReport();
   return (
-    <Sheet visible={visible} onClose={onClose}>
+    <Sheet visible={visible} onClose={onClose} dismissable={!send.isPending}>
+      {view === "report" ? (
+        <ReportForm draft={draft} onDraftChange={setDraft} onSend={send.mutateAsync} sending={send.isPending} onClose={onClose} />
+      ) : (
+        <HelpContent onClose={onClose} onReport={onReport} supportEmail={supportEmail} />
+      )}
+    </Sheet>
+  );
+}
+
+function HelpContent({ onClose, onReport, supportEmail }: Pick<SupportSheetProps, "onClose" | "onReport" | "supportEmail">) {
+  return (
+    <>
       <AppText weight="semibold" size={16} style={{ marginBottom: 12 }}>
         Help & Support
       </AppText>
@@ -138,7 +127,8 @@ export function HelpSheet({ visible, onClose, supportEmail }: SheetProps & { sup
           </View>
         ) : null}
       </View>
-      <Button label="Close" variant="navy" onPress={onClose} style={{ marginTop: 20 }} />
-    </Sheet>
+      <Button label="Report a problem" variant="outline" onPress={onReport} style={{ marginTop: 20 }} />
+      <Button label="Close" variant="navy" onPress={onClose} style={{ marginTop: 8 }} />
+    </>
   );
 }

@@ -202,6 +202,44 @@ export function parseProfilePatch(input: unknown): ProfilePatch {
   return patch;
 }
 
+export const REPORT_KINDS = ["bug", "idea", "other"] as const;
+export const REPORT_PLATFORMS = ["web", "ios", "android"] as const;
+const REPORT_MESSAGE_MIN = 10;
+const REPORT_MESSAGE_MAX = 2000;
+const REPORT_APP_VERSION_MAX = 40;
+// NUL and unpaired surrogates: valid in JSON, but Postgres can't store them.
+const UNSTORABLE_TEXT = /[\u0000\p{Surrogate}]/u;
+
+export interface ReportInput {
+  kind: (typeof REPORT_KINDS)[number];
+  message: string;
+  platform: (typeof REPORT_PLATFORMS)[number];
+  appVersion: string | null;
+}
+
+/** Limits match the CHECK constraints on public.reports. The sender is never read from the body. */
+export function parseReport(input: unknown): ReportInput {
+  if (!isRecord(input)) bad("Request body must contain a \"report\" object.");
+
+  const kind = optionalEnum(input, "kind", REPORT_KINDS);
+  if (!kind) bad("\"kind\" is required.");
+  const platform = optionalEnum(input, "platform", REPORT_PLATFORMS);
+  if (!platform) bad("\"platform\" is required.");
+
+  if (typeof input.message !== "string") bad("\"message\" must be a string.");
+  const message = input.message.trim();
+  // Counted in code points, like char_length in Postgres (an emoji is 1, not 2).
+  const length = Array.from(message).length;
+  if (length < REPORT_MESSAGE_MIN || length > REPORT_MESSAGE_MAX) {
+    bad(`"message" must be ${REPORT_MESSAGE_MIN}-${REPORT_MESSAGE_MAX} characters.`);
+  }
+  const appVersion = optionalString(input, "appVersion", REPORT_APP_VERSION_MAX)?.trim() || null;
+  if (UNSTORABLE_TEXT.test(message)) bad("\"message\" contains invalid characters.");
+  if (appVersion && UNSTORABLE_TEXT.test(appVersion)) bad("\"appVersion\" contains invalid characters.");
+
+  return { kind, message, platform, appVersion };
+}
+
 export function parseLibraryReplace(input: unknown): { books: BookRecord[]; expectedRevision: number } {
   if (!isRecord(input)) bad("Request body must be a JSON object.");
   const { books, expectedRevision } = input;
