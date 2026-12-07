@@ -11,7 +11,7 @@ import { getErrorMessage } from "../../shared/types";
 
 // Text from docs/01-pricing.md. Plan rows from GET /api/v1/plans override the
 // numbers and feature lists; these are the fallback when the API can't be reached.
-const FALLBACK = {
+export const PLAN_FALLBACK = {
   free: {
     priceCents: 0,
     bookLimit: 5,
@@ -122,18 +122,18 @@ export function PricingPage() {
   const slots15 = byId("slots_15");
   const slots50 = byId("slots_50");
 
-  const freeLimit = free?.bookLimit ?? FALLBACK.free.bookLimit;
-  const premiumLimit = premium?.bookLimit ?? FALLBACK.premium.bookLimit;
-  const freePrice = peso(free?.priceCents ?? FALLBACK.free.priceCents, free?.currency);
-  const premiumPrice = peso(premium?.priceCents ?? FALLBACK.premium.priceCents, premium?.currency);
+  const freeLimit = free?.bookLimit ?? PLAN_FALLBACK.free.bookLimit;
+  const premiumLimit = premium?.bookLimit ?? PLAN_FALLBACK.premium.bookLimit;
+  const freePrice = peso(free?.priceCents ?? PLAN_FALLBACK.free.priceCents, free?.currency);
+  const premiumPrice = peso(premium?.priceCents ?? PLAN_FALLBACK.premium.priceCents, premium?.currency);
   const expansions = [
     {
-      slots: slots15?.slots ?? FALLBACK.slots_15.slots,
-      price: peso(slots15?.priceCents ?? FALLBACK.slots_15.priceCents, slots15?.currency),
+      slots: slots15?.slots ?? PLAN_FALLBACK.slots_15.slots,
+      price: peso(slots15?.priceCents ?? PLAN_FALLBACK.slots_15.priceCents, slots15?.currency),
     },
     {
-      slots: slots50?.slots ?? FALLBACK.slots_50.slots,
-      price: peso(slots50?.priceCents ?? FALLBACK.slots_50.priceCents, slots50?.currency),
+      slots: slots50?.slots ?? PLAN_FALLBACK.slots_50.slots,
+      price: peso(slots50?.priceCents ?? PLAN_FALLBACK.slots_50.priceCents, slots50?.currency),
     },
   ];
   const hasStores = storeLinks().length > 0;
@@ -165,7 +165,7 @@ export function PricingPage() {
             name={free?.name || "Free"}
             price={freePrice}
             priceNote="| 3 months"
-            features={free?.features.length ? free.features : [...FALLBACK.free.features]}
+            features={free?.features.length ? free.features : [...PLAN_FALLBACK.free.features]}
           >
             <button
               onClick={() => router.push("/signin")}
@@ -180,7 +180,7 @@ export function PricingPage() {
             name={premium?.name || "Booklod Premium"}
             price={`${premiumPrice}/year`}
             priceNote="| Annual subscription"
-            features={premium?.features.length ? premium.features : [...FALLBACK.premium.features]}
+            features={premium?.features.length ? premium.features : [...PLAN_FALLBACK.premium.features]}
           >
             <p className="text-sm font-semibold mb-2" style={{ color: "white" }}>
               {hasStores ? "Get the Booklod app" : "Upgrade in the Booklod app"}

@@ -3,7 +3,7 @@
 How the pricing in [01-pricing.md](01-pricing.md) is built. Decisions (owner, 5 Dec 2026):
 
 - Every library is stored in Supabase (cloud) on every plan. There is no device-only storage.
-- Real purchases go through **App Store / Google Play in-app purchases via RevenueCat**, in the mobile app only. The web shows plans and status and says "Upgrade in the Booklod app".
+- Real purchases go through **App Store / Google Play in-app purchases via RevenueCat**, in the mobile app only. The web shows plans and status. Its "Upgrade to Premium" button opens `/app/premium`; web payment is planned but not built, so that page shows store links, or "Payment coming soon" when none are set.
 - The server is the source of truth. It never trusts the client about purchases; it asks RevenueCat.
 - The 3-month Free period starts at the user's signup (`auth.users.created_at`). Existing users are test data, so no migration grace period is needed.
 
@@ -110,6 +110,6 @@ Clients branch on these codes to show the upgrade prompt.
 
 **Mobile:** `react-native-purchases`. Configure with the platform key, `Purchases.logIn(user.id)` after sign-in and `logOut` on sign-out. The paywall shows store-localized prices, the period, auto-renew wording, and links to Terms and Privacy (store requirement). It has Restore Purchases and Manage Subscription buttons. After any purchase or restore → `POST /billing/sync` → refresh profile and library. Without keys (Expo Go / unconfigured): show "Purchases aren't available in this build", don't crash.
 
-**Web:** pricing page from `/plans`. Profile shows plan, limit usage, renewal/expiry, Read-Only banner with `retentionEndsAt`, and "Upgrade in the Booklod app" (store links). No buy buttons.
+**Web:** pricing page from `/plans`. Profile shows plan, limit usage, renewal/expiry, Read-Only banner with `retentionEndsAt`, and an "Upgrade to Premium" button that opens `/app/premium`. No web checkout yet.
 
 **Both:** library shows `n / bookLimit`; add/edit/delete are disabled with an explanation when `readOnly`; on `read_only` / `book_limit_reached` show the upgrade prompt. Terms and Privacy pages/links are always reachable, including in the app and on the paywall.

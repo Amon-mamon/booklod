@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { Sparkles } from "lucide-react";
 import { C } from "../../../app/components/theme";
 import { Pill } from "../../../app/components/ui/Pill";
 import { ReadOnlyBanner, StoreLinks } from "../../shared/components/PlanNotices";
@@ -6,8 +8,8 @@ import { accessLine, extraSlotsNote } from "../../shared/plan";
 import type { BooklodProfile } from "../../shared/types";
 
 /**
- * Plan, limit usage and renewal/expiry. Purchases happen only in the mobile
- * app (App Store / Google Play), so the web has no buy buttons.
+ * Plan, limit usage and renewal/expiry. The upgrade button opens
+ * /app/premium, where web payment will start once it's built.
  */
 export function PlanCard({ profile, bookCount }: { profile: BooklodProfile; bookCount: number }) {
   const isPremium = profile.plan === "premium";
@@ -56,14 +58,19 @@ export function PlanCard({ profile, bookCount }: { profile: BooklodProfile; book
           </>
         ) : (
           <>
-            <p className="text-sm font-semibold" style={{ color: C.navy }}>Upgrade in the Booklod app</p>
-            <p className="text-xs leading-relaxed mt-1" style={{ color: C.muted }}>
-              Booklod Premium: up to 100 books, cloud backup and sync across devices. Purchases are made in the
-              Booklod app through the App Store or Google Play.
+            <p className="text-sm leading-relaxed" style={{ color: C.navy }}>
+              Get up to 100 books, cloud backup and sync across devices.
             </p>
+            <Link
+              href="/app/premium"
+              className="mt-3 flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold text-white"
+              style={{ background: C.orange }}
+            >
+              <Sparkles size={16} aria-hidden /> Upgrade to Premium
+            </Link>
           </>
         )}
-        <StoreLinks className="mt-3" />
+        {premiumActive && <StoreLinks className="mt-3" />}
       </div>
     </div>
   );
