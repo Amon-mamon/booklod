@@ -4,6 +4,8 @@ export const env = {
   apiUrl: (process.env.EXPO_PUBLIC_API_URL || "").replace(/\/+$/, ""),
   supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL || "",
   supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || "",
+  // Google OAuth *web* client ID (public). The client secret stays in Supabase.
+  googleWebClientId: (process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || "").trim(),
   // RevenueCat *public* SDK keys (safe to ship in the bundle). Secret keys stay on the server.
   revenueCatIosKey: process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY || "",
   revenueCatAndroidKey: process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY || "",

@@ -7,6 +7,7 @@ import { configurationError } from "@/config/env";
 import { isCancelledSignIn, redirectErrorCode } from "@/features/auth/auth-errors";
 import { signUpResult, type SignUpResult } from "@/features/auth/sign-up-result";
 import { getAuthRedirectUrl } from "@/lib/auth-redirect";
+import { getGoogleIdToken } from "@/lib/google-sign-in";
 import { setPurchasesUser } from "@/lib/purchases";
 import { supabase } from "@/lib/supabase";
 
@@ -99,6 +100,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signInWithOAuth = useCallback(async (provider: OAuthProvider) => {
+    if (provider === "google") {
+      const google = await getGoogleIdToken();
+      if (google.type === "cancelled") return;
+      if (google.type === "success") {
+        const { error } = await supabase.auth.signInWithIdToken({ provider: "google", token: google.idToken });
+        if (error) throw error;
+        return;
+      }
+    }
+
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider,
       options: { redirectTo: authRedirectUrl, skipBrowserRedirect: true },

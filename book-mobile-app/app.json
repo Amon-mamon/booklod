@@ -40,7 +40,9 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Booklod uses your photos to add book covers and a profile photo."
+          "photosPermission": "Booklod uses your photos to add book covers and a profile photo.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ]
     ],
@@ -48,6 +50,11 @@
     "backgroundColor": "#F7F2E8",
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "70c7e1ed-6df4-4d76-a5e5-d2c852c7b9f8"
+      }
     }
   }
 }
