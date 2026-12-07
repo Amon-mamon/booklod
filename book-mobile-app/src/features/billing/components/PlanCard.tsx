@@ -4,12 +4,12 @@ import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Pill } from "@/components/ui/primitives";
 import { C } from "@/theme";
-import type { BookloadProfile } from "@/types/bookload";
+import type { BooklodProfile } from "@/types/booklod";
 import { isPremiumActive, planTimingLine } from "../plan";
 import { openPaywall, ReadOnlyNotice } from "./UpgradePrompt";
 
 /** Plan name, usage, renewal/expiry and the way to the paywall. Sits at the top of a Card. */
-export function PlanCard({ profile, bookCount }: { profile: BookloadProfile; bookCount: number | undefined }) {
+export function PlanCard({ profile, bookCount }: { profile: BooklodProfile; bookCount: number | undefined }) {
   const premium = isPremiumActive(profile);
   const status = profile.readOnly
     ? { label: "Expired", bg: C.dangerT, fg: C.danger }
@@ -55,7 +55,7 @@ export function PlanCard({ profile, bookCount }: { profile: BookloadProfile; boo
       ) : (
         <>
           <AppText size={12} color={C.muted} style={{ marginTop: 8 }}>
-            Bookload Premium: up to 100 books, cloud backup and sync, for a year.
+            Booklod Premium: up to 100 books, cloud backup and sync, for a year.
           </AppText>
           <Button label="Get Premium" pill small onPress={openPaywall} style={styles.cta} />
         </>

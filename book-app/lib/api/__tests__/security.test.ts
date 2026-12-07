@@ -118,12 +118,12 @@ describe("RevenueCat webhook parsing", () => {
         transferred_from: [uuid, "not-a-uuid"],
         transferred_to: Array.from({ length: 50 }, () => uuid),
         transaction_id: "bad id with spaces",
-        product_id: "bookload_slots_15",
+        product_id: "booklod_slots_15",
       },
     });
     expect(event.transferUserIds).toEqual([uuid]);
     expect(event.transactionId).toBeNull();
-    expect(event.productId).toBe("bookload_slots_15");
+    expect(event.productId).toBe("booklod_slots_15");
   });
 
   it("rejects bodies without an event object", () => {
@@ -163,15 +163,15 @@ describe("admin validation", () => {
   });
 
   it("validates slot packs and store product ids", () => {
-    expect(parsePlanInput({ slots: 15, storeProductId: "bookload_slots_15" }, "update")).toEqual({
+    expect(parsePlanInput({ slots: 15, storeProductId: "booklod_slots_15" }, "update")).toEqual({
       slots: 15,
-      store_product_id: "bookload_slots_15",
+      store_product_id: "booklod_slots_15",
     });
     expect(parsePlanInput({ slots: null, storeProductId: "" }, "update")).toEqual({ slots: null, store_product_id: null });
     expect(() => parsePlanInput({ slots: 0 }, "update")).toThrow(/slots/);
     expect(() => parsePlanInput({ slots: 1001 }, "update")).toThrow(/slots/);
     expect(() => parsePlanInput({ slots: 15, kind: "plan" }, "update")).toThrow(/add-ons/);
-    expect(() => parsePlanInput({ storeProductId: "Bookload Slots!" }, "update")).toThrow(/storeProductId/);
+    expect(() => parsePlanInput({ storeProductId: "Booklod Slots!" }, "update")).toThrow(/storeProductId/);
     expect(() => parsePlanInput({ selfService: true }, "update")).toThrow(/selfService/);
     expect(parsePlanInput({ selfService: false }, "update")).toEqual({ self_service: false });
   });

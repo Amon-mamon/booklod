@@ -2,21 +2,21 @@
 
 > Draft for review | Philippines | 27 November 2026. Working draft, not legal advice. See [README](README.md).
 
-Bookload's proposed pricing and access limits are set out below.
+Booklod's proposed pricing and access limits are set out below.
 
 ## Free
 
 **₱0 | 3 months**
 
 - Up to 5 saved books
-- Saved to your Bookload account (cloud)
+- Saved to your Booklod account (cloud)
 - Save book-cover images
 - Track reading progress
 - Add personal notes and ratings
 - Share your library using available sharing features
 - Available on the web and mobile apps
 
-## Bookload Premium
+## Booklod Premium
 
 **₱149/year | Annual subscription**
 

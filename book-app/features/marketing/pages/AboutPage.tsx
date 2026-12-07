@@ -51,7 +51,7 @@ export function AboutPage() {
       <div className="max-w-2xl mx-auto text-center mb-4">
         <LogoMark size={40} />
         <h1 className="text-2xl sm:text-3xl font-bold mt-4" style={{ color: C.navy }}>
-          About Bookload
+          About Booklod
         </h1>
       </div>
 
@@ -136,7 +136,7 @@ export function AboutPage() {
           This will be my first personal project. I will launch this app this year.
         </p>
 
-        <StoryHeading>Behind the Name: Bookload</StoryHeading>
+        <StoryHeading>Behind the Name: Booklod</StoryHeading>
 
         <StoryP>Simple.</StoryP>
 
@@ -172,7 +172,7 @@ export function AboutPage() {
         >
           Buklod <span style={{ color: C.muted, fontWeight: 500 }}>→</span>{" "}
           Book<span style={{ color: C.green }}>l</span>
-          <span style={{ color: C.orange }}>oad</span>
+          <span style={{ color: C.orange }}>od</span>
         </p>
 
         <blockquote

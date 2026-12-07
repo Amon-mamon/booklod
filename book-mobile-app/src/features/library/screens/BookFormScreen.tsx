@@ -15,7 +15,7 @@ import { TextField } from "@/components/ui/TextField";
 import { pickCompressedImage } from "@/lib/images";
 import { useToast } from "@/providers/ToastProvider";
 import { C, radius } from "@/theme";
-import type { BookEdition, BookFormat, BookInput, BookRecord, BookSearchResult, ReadingStatus } from "@/types/bookload";
+import type { BookEdition, BookFormat, BookInput, BookRecord, BookSearchResult, ReadingStatus } from "@/types/booklod";
 import { FORMATS, OWNERSHIP, READING, type OwnedStatus } from "@/utils/book-meta";
 import { todayISO } from "@/utils/dates";
 import { LimitNotice, ReadOnlyNotice, UpgradeSheet } from "@/features/billing/components/UpgradePrompt";

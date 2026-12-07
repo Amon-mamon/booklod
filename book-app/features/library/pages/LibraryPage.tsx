@@ -7,7 +7,7 @@ import { EmptyState } from "../components/ReadingDigest";
 import { BookCard } from "../components/BookCard";
 import { ReadOnlyBanner } from "../../shared/components/PlanNotices";
 import { atBookLimit } from "../../shared/plan";
-import type { BookloadProfile, BookRecord } from "../../shared/types";
+import type { BooklodProfile, BookRecord } from "../../shared/types";
 
 
 
@@ -24,7 +24,7 @@ export const FORMAT_FILTERS = ["All", "Physical", "E-book", "Kindle"];
 
 interface LibraryProps {
   books: BookRecord[];
-  profile: Pick<BookloadProfile, "plan" | "bookLimit" | "readOnly" | "retentionEndsAt">;
+  profile: Pick<BooklodProfile, "plan" | "bookLimit" | "readOnly" | "retentionEndsAt">;
   onOpen: (book: BookRecord) => void;
 }
 
@@ -69,7 +69,7 @@ export function Library({ books, profile, onOpen }: LibraryProps) {
         </span>
         {full && (
           <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: C.orangeT, color: C.navy }}>
-            {profile.plan === "premium" ? "Library full. Add slots in the Bookload app" : "Library full. Upgrade in the Bookload app"}
+            {profile.plan === "premium" ? "Library full. Add slots in the Booklod app" : "Library full. Upgrade in the Booklod app"}
           </span>
         )}
       </p>

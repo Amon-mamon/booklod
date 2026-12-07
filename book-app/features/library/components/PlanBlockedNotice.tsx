@@ -2,7 +2,7 @@
 import { ArrowLeft } from "lucide-react";
 import { C } from "../../../app/components/theme";
 import { ReadOnlyBanner, StoreLinks } from "../../shared/components/PlanNotices";
-import type { BookloadProfile } from "../../shared/types";
+import type { BooklodProfile } from "../../shared/types";
 
 /** Shown instead of the add/edit form when the plan doesn't allow the change. */
 export function PlanBlockedNotice({
@@ -10,7 +10,7 @@ export function PlanBlockedNotice({
   bookCount,
   onBack,
 }: {
-  profile: BookloadProfile;
+  profile: BooklodProfile;
   bookCount: number;
   onBack: () => void;
 }) {
@@ -33,8 +33,8 @@ export function PlanBlockedNotice({
           </p>
           <p className="text-xs mt-1 leading-relaxed" style={{ color: C.navy }}>
             {profile.plan === "premium"
-              ? "Add room with a Permanent Library Expansion (+15 or +50 slots) in the Bookload app. You can still edit or delete the books you have."
-              : "Upgrade to Bookload Premium in the Bookload app for up to 100 books. You can still edit or delete the books you have."}
+              ? "Add room with a Permanent Library Expansion (+15 or +50 slots) in the Booklod app. You can still edit or delete the books you have."
+              : "Upgrade to Booklod Premium in the Booklod app for up to 100 books. You can still edit or delete the books you have."}
           </p>
         </div>
       )}

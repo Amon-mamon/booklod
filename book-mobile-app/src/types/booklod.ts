@@ -38,7 +38,7 @@ export interface BookRecord {
 /** What the client sends when creating/updating a book (id comes from the URL). */
 export type BookInput = Omit<BookRecord, "id" | "createdAt">;
 
-export interface BookloadProfile {
+export interface BooklodProfile {
   name: string;
   email: string;
   provider: string;
@@ -75,8 +75,8 @@ export interface BookloadProfile {
   shareCode: string;
 }
 
-export type ProfilePatch = Partial<Pick<BookloadProfile, "name" | "photoUrl">> & {
-  notifications?: Partial<BookloadProfile["notifications"]>;
+export type ProfilePatch = Partial<Pick<BooklodProfile, "name" | "photoUrl">> & {
+  notifications?: Partial<BooklodProfile["notifications"]>;
 };
 
 export interface LibrarySnapshot {

@@ -13,18 +13,18 @@ import { FeedbackModal, HelpModal } from "../components/SupportModals";
 import { DeleteAccountModal } from "../components/AccountModals";
 import { PlanCard } from "../components/PlanCard";
 import { ViewSharedShelfModal } from "../components/SharedShelfModal";
-import { getErrorMessage, type BookloadProfile } from "../../shared/types";
+import { getErrorMessage, type BooklodProfile } from "../../shared/types";
 import type { ToastMessage } from "../../shared/types";
 
 interface ProfilePageProps {
-  profile: BookloadProfile | null;
+  profile: BooklodProfile | null;
   bookCount: number;
   isAdmin?: boolean;
   supportEmail?: string;
   onSignOut: () => Promise<void>;
   onUpdateProfile: (patch: ProfilePatch) => Promise<void>;
   /** Takes a profile the API returned (sharing on/off). */
-  onProfileChanged: (profile: BookloadProfile) => void;
+  onProfileChanged: (profile: BooklodProfile) => void;
   onDeleteAccount: () => Promise<void>;
   showToast: (message: string, type?: ToastMessage["type"]) => void;
 }
@@ -55,7 +55,7 @@ export function ProfilePage({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   if (!profile) return null;
-  const activeProfile: BookloadProfile = profile;
+  const activeProfile: BooklodProfile = profile;
   const notif = activeProfile.notifications || DEFAULT_NOTIFICATIONS;
   const canShare = activeProfile.canShare === true;
 
@@ -88,7 +88,7 @@ export function ProfilePage({
     }
   }
 
-  async function toggleNotif(key: keyof BookloadProfile["notifications"]) {
+  async function toggleNotif(key: keyof BooklodProfile["notifications"]) {
     try {
       await onUpdateProfile({ notifications: { ...notif, [key]: !notif[key] } });
     } catch (error: unknown) {
@@ -204,7 +204,7 @@ export function ProfilePage({
               <p className="text-xs mt-0.5" style={{ color: C.muted }}>
                 {canShare
                   ? "Invite-only. Only people you give the code to can view it."
-                  : "Sharing is off while your library is read-only. Get Bookload Premium in the Bookload app to share again."}
+                  : "Sharing is off while your library is read-only. Get Booklod Premium in the Booklod app to share again."}
               </p>
             </div>
             {canShare && (
@@ -369,7 +369,7 @@ export function ProfilePage({
       )}
       {showSignOutConfirm && (
         <ConfirmModal
-          title="Sign out of Bookload?"
+          title="Sign out of Booklod?"
           body="Your books and settings stay saved — you can sign back in anytime."
           confirmLabel="Sign Out"
           onConfirm={onSignOut}

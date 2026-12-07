@@ -1,6 +1,6 @@
 # In-app purchases setup: RevenueCat, App Store, Google Play
 
-Step-by-step setup for Bookload's real purchases. The code side is described in [plans-and-billing.md](plans-and-billing.md). This guide covers everything you configure **outside the code**: store accounts, products, RevenueCat, keys, and testing.
+Step-by-step setup for Booklod's real purchases. The code side is described in [plans-and-billing.md](plans-and-billing.md). This guide covers everything you configure **outside the code**: store accounts, products, RevenueCat, keys, and testing.
 
 Follow the parts in order. Store screens change often, so if a menu name below differs slightly, look for the closest match.
 
@@ -9,7 +9,7 @@ Follow the parts in order. Store screens change often, so if a menu name below d
 ## 0. How it fits together
 
 ```
- Phone (Bookload app)                    RevenueCat                    Apple / Google
+ Phone (Booklod app)                    RevenueCat                    Apple / Google
  ─────────────────────                   ──────────                    ──────────────
  1. User taps "Get Premium"  ─────────►  SDK starts purchase  ───────► store payment sheet
  2. Store confirms           ◄─────────  receipt checked      ◄─────── receipt
@@ -29,9 +29,9 @@ Follow the parts in order. Store screens change often, so if a menu name below d
 
 | What | Product id | Store type | Price |
 |---|---|---|---|
-| Premium | `bookload_premium_yearly` | Auto-renewable subscription, 1 year | ₱149 |
-| +15 slots | `bookload_slots_15` | Consumable | ₱49 |
-| +50 slots | `bookload_slots_50` | Consumable | ₱99 |
+| Premium | `booklod_premium_yearly` | Auto-renewable subscription, 1 year | ₱149 |
+| +15 slots | `booklod_slots_15` | Consumable | ₱49 |
+| +50 slots | `booklod_slots_50` | Consumable | ₱99 |
 
 The slot packs are **consumables** because users can buy them more than once and the slots add up. Our database stores them permanently against the account, which is what makes them "permanent".
 
@@ -39,9 +39,9 @@ The slot packs are **consumables** because users can buy them more than once and
 
 | | Value |
 |---|---|
-| iOS Bundle ID | `com.bookload.app` |
-| Android package | `com.bookload.app` |
-| Deep-link scheme | `bookload://` |
+| iOS Bundle ID | `com.booklod.app` |
+| Android package | `com.booklod.app` |
+| Deep-link scheme | `booklod://` |
 
 ---
 
@@ -63,24 +63,24 @@ The slot packs are **consumables** because users can buy them more than once and
 
 ### RevenueCat
 1. Sign up at app.revenuecat.com (free until $2,500/month tracked revenue, then 1%).
-2. Create a project named **Bookload**.
+2. Create a project named **Booklod**.
 
 ---
 
 ## 2. Apple: App Store Connect
 
 ### 2.1 Register the app
-1. developer.apple.com → **Certificates, Identifiers & Profiles → Identifiers** → add App ID `com.bookload.app`. **In-App Purchase** is enabled by default.
-2. App Store Connect → **Apps → +** → New App: platform iOS, name "Bookload", bundle ID `com.bookload.app`, SKU e.g. `bookload-ios`.
+1. developer.apple.com → **Certificates, Identifiers & Profiles → Identifiers** → add App ID `com.booklod.app`. **In-App Purchase** is enabled by default.
+2. App Store Connect → **Apps → +** → New App: platform iOS, name "Booklod", bundle ID `com.booklod.app`, SKU e.g. `booklod-ios`.
 
 ### 2.2 Premium subscription
-1. Your app → **Monetization → Subscriptions** → create a **Subscription Group** called `Bookload Premium`.
+1. Your app → **Monetization → Subscriptions** → create a **Subscription Group** called `Booklod Premium`.
 2. Inside it → **Create** subscription:
    - Reference name: `Premium Yearly`
-   - Product ID: `bookload_premium_yearly`
+   - Product ID: `booklod_premium_yearly`
    - Duration: **1 year**
    - Price: Philippines **₱149**. If ₱149 isn't an available price point, pick the closest one and update `docs/01-pricing.md` and the `premium` plan's `price_cents` to match.
-   - Localization: display name "Bookload Premium", description e.g. "100 books, cloud backup and sync".
+   - Localization: display name "Booklod Premium", description e.g. "100 books, cloud backup and sync".
    - Review information: a screenshot of the paywall plus a short note.
 3. Add a group localization for the subscription group (required).
 
@@ -89,8 +89,8 @@ The slot packs are **consumables** because users can buy them more than once and
 
 | Type | Reference name | Product ID | Price |
 |---|---|---|---|
-| Consumable | +15 Book Slots | `bookload_slots_15` | ₱49 |
-| Consumable | +50 Book Slots | `bookload_slots_50` | ₱99 |
+| Consumable | +15 Book Slots | `booklod_slots_15` | ₱49 |
+| Consumable | +50 Book Slots | `booklod_slots_50` | ₱99 |
 
 Add a localization and a review screenshot to each.
 
@@ -111,23 +111,23 @@ Once the iOS app is added in RevenueCat (step 4.2), RevenueCat shows an **Apple 
 ## 3. Google: Play Console
 
 ### 3.1 Create the app and upload a first build
-1. Play Console → **Create app**: name "Bookload", app (not game), free or paid → **Free** (purchases are in-app).
+1. Play Console → **Create app**: name "Booklod", app (not game), free or paid → **Free** (purchases are in-app).
 2. Google only lets you create products after an app bundle that includes billing has been uploaded. Build one (see part 6) and upload it to **Testing → Internal testing**. `react-native-purchases` already adds the billing permission.
 
 ### 3.2 Premium subscription
 **Monetize with Play → Products → Subscriptions → Create subscription**:
-- Product ID: `bookload_premium_yearly`, name "Bookload Premium"
+- Product ID: `booklod_premium_yearly`, name "Booklod Premium"
 - Add a **base plan**: ID `yearly`, **Auto-renewing**, billing period **1 year**, price **₱149** for the Philippines (set other countries or let Google convert) → **Activate**.
 
 ### 3.3 Slot packs
 **Products → In-app products** (one-time products) → create:
-- `bookload_slots_15`, "+15 Book Slots", ₱49 → **Activate**
-- `bookload_slots_50`, "+50 Book Slots", ₱99 → **Activate**
+- `booklod_slots_15`, "+15 Book Slots", ₱49 → **Activate**
+- `booklod_slots_50`, "+50 Book Slots", ₱99 → **Activate**
 
 ### 3.4 Service account for RevenueCat
-1. In Google Cloud Console (any project, e.g. "bookload"): enable **Google Play Android Developer API** and **Google Play Developer Reporting API**.
+1. In Google Cloud Console (any project, e.g. "booklod"): enable **Google Play Android Developer API** and **Google Play Developer Reporting API**.
 2. **IAM & Admin → Service Accounts → Create**, then on the account → **Keys → Add key → JSON** → download it.
-3. Play Console → **Users and permissions → Invite new users** → paste the service account's email → under **App permissions** add Bookload with:
+3. Play Console → **Users and permissions → Invite new users** → paste the service account's email → under **App permissions** add Booklod with:
    - View app information and download bulk reports
    - View financial data, orders, and cancellation survey responses
    - Manage orders and subscriptions
@@ -145,14 +145,14 @@ After adding the Android app in RevenueCat (step 4.2), open its **Google develop
 ## 4. RevenueCat dashboard
 
 ### 4.1 Apps
-In project **Bookload → Apps & providers**:
-- **App Store app**: bundle ID `com.bookload.app`, upload the `.p8` In-App Purchase key with its Key ID and Issuer ID (and the App Store Connect API key if you made one).
-- **Play Store app**: package `com.bookload.app`, upload the service-account JSON.
+In project **Booklod → Apps & providers**:
+- **App Store app**: bundle ID `com.booklod.app`, upload the `.p8` In-App Purchase key with its Key ID and Issuer ID (and the App Store Connect API key if you made one).
+- **Play Store app**: package `com.booklod.app`, upload the service-account JSON.
 
 ### 4.2 Products, entitlement, offering
 1. **Product catalog → Products**: import, or add by hand:
-   - iOS: `bookload_premium_yearly`, `bookload_slots_15`, `bookload_slots_50`
-   - Android: `bookload_premium_yearly:yearly` (subscription:base plan), `bookload_slots_15`, `bookload_slots_50`
+   - iOS: `booklod_premium_yearly`, `booklod_slots_15`, `booklod_slots_50`
+   - Android: `booklod_premium_yearly:yearly` (subscription:base plan), `booklod_slots_15`, `booklod_slots_50`
 2. **Entitlements → New** → identifier **`premium`** (exactly this) → attach **both** Premium subscription products (iOS and Android). Don't attach the slot packs.
 3. **Offerings → New** → identifier **`default`**, mark it **current** → add a package of type **Annual** (`$rc_annual`) → put the iOS and Android Premium products in it.
 
@@ -170,7 +170,7 @@ The secret key goes **only** in the server environment (Vercel project settings 
 ### 4.4 Webhook
 1. Make a long random secret: `openssl rand -hex 32`.
 2. RevenueCat → **Integrations → Webhooks → Add**:
-   - URL: `https://<your-bookload-domain>/api/v1/billing/webhook`
+   - URL: `https://<your-booklod-domain>/api/v1/billing/webhook`
    - Authorization header value: the secret from step 1
    - Environment: **both** Production and Sandbox (App Review uses sandbox)
    - Events: all
@@ -187,9 +187,9 @@ REVENUECAT_SECRET_API_KEY=sk_...
 REVENUECAT_WEBHOOK_AUTH=<random secret from 4.4>
 BILLING_SANDBOX_USER_IDS=<your test accounts' Supabase user ids, comma-separated>
 NEXT_PUBLIC_APP_STORE_URL=https://apps.apple.com/app/id<your app id>
-NEXT_PUBLIC_PLAY_STORE_URL=https://play.google.com/store/apps/details?id=com.bookload.app
+NEXT_PUBLIC_PLAY_STORE_URL=https://play.google.com/store/apps/details?id=com.booklod.app
 ```
-Then **apply the new database migrations** (files `20261205…` in `book-app/supabase/migrations/`, see [its README](../book-app/supabase/README.md)) and redeploy.
+Then **apply the new database migrations** (files `20261205…` and `20261207000001_rename_to_booklod.sql` in `book-app/supabase/migrations/`, see [its README](../book-app/supabase/README.md)) and redeploy.
 
 ### Mobile (`book-mobile-app/.env.local`, see `.env.example`)
 ```
@@ -201,7 +201,7 @@ EXPO_PUBLIC_PLAY_STORE_URL=...
 For EAS builds, also add these as **EAS environment variables** (`eas env:create`), because `.env.local` isn't uploaded.
 
 ### Supabase
-**Authentication → URL Configuration → Redirect URLs**: add `bookload://auth/callback`. Remove the old `booklod://…` entry once no old build is in use.
+**Authentication → URL Configuration → Redirect URLs**: add `booklod://auth/callback`. Remove `bookload://auth/callback` if it's there (an earlier typo).
 
 ---
 
@@ -235,7 +235,7 @@ Always test on **real devices**. The iOS Simulator and emulators aren't reliable
 
 ### iPhone
 1. Install the development or TestFlight build.
-2. Sign in to Bookload, open Premium, buy. Use the **sandbox** account when asked.
+2. Sign in to Booklod, open Premium, buy. Use the **sandbox** account when asked.
 3. Sandbox time is sped up: a **1-year subscription renews every hour**, up to 12 times, then expires. This is a quick way to test expiry and Read-Only Mode.
 
 ### Android
@@ -287,5 +287,5 @@ When something looks wrong, check the **RevenueCat dashboard → Customers →**
 | Purchase succeeded but app still says Free | `/billing/sync` failed: check `REVENUECAT_SECRET_API_KEY` on the server and server logs. Check the product is attached to the `premium` entitlement. Check the app logged in to RevenueCat with the Supabase user id (dashboard → Customers). |
 | Renewals/expiry update late | Webhook not set or failing (check RevenueCat → Integrations → Webhooks → deliveries). Apple/Google server notifications not connected (2.5, 3.5). |
 | Webhook returns 401 | `REVENUECAT_WEBHOOK_AUTH` differs from the header value in RevenueCat. |
-| Mobile sign-in link opens nothing | `bookload://auth/callback` missing from Supabase redirect URLs, or an old build with the `booklod://` scheme. |
+| Mobile sign-in link opens nothing | `booklod://auth/callback` missing from Supabase redirect URLs. |
 | Price shows something other than ₱149 | Prices come from the store. Fix them in App Store Connect / Play Console, not in code. |

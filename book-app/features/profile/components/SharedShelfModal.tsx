@@ -93,7 +93,7 @@ export function ViewSharedShelfModal({ onClose }: ModalProps) {
       <div className="w-full max-w-sm rounded-2xl bg-white p-5 max-h-[80vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
         <h3 className="text-base font-semibold mb-1" style={{ color: C.navy }}>View a Shared Shelf</h3>
         <p className="text-xs mb-3" style={{ color: C.muted }}>
-          Enter the code someone shared with you from their Bookload account.
+          Enter the code someone shared with you from their Booklod account.
         </p>
         <div className="flex gap-2 mb-3">
           <input

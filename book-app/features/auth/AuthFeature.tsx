@@ -56,7 +56,7 @@ export function AuthPage({
       <div className="w-full max-w-sm text-center">
         <LogoMark size={44} />
         <h1 className="text-xl font-bold mt-3" style={{ color: C.navy }}>
-          Welcome to Bookload
+          Welcome to Booklod
         </h1>
         <p className="text-sm mt-1.5" style={{ color: C.muted }}>
           Your books. Your reading. Your archive.
@@ -143,7 +143,7 @@ export function AuthPage({
           className="mt-3 block mx-auto text-xs font-medium"
           style={{ color: C.green }}
         >
-          {isSignUp ? "Already have an account? Sign in" : "New to Bookload? Create an account"}
+          {isSignUp ? "Already have an account? Sign in" : "New to Booklod? Create an account"}
         </button>
         {configurationError && (
           <p role="alert" className="mt-4 rounded-xl p-3 text-left text-xs" style={{ background: C.orangeT, color: C.navy }}>
@@ -166,7 +166,7 @@ export function AuthPage({
           className="block mx-auto text-sm font-medium mt-8"
           style={{ color: C.green }}
         >
-          ← Back to Bookload
+          ← Back to Booklod
         </button>
         <p className="text-xs mt-6" style={{ color: C.muted }}>
           <Link href="/terms" className="underline underline-offset-2" style={{ color: C.navy }}>

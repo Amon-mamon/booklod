@@ -175,7 +175,7 @@ export function goToSection(target: string, push: (path: string) => void) {
   if (window.location.pathname !== "/") {
     push("/");
   } else {
-    window.dispatchEvent(new Event("bookload:scroll-request"));
+    window.dispatchEvent(new Event("booklod:scroll-request"));
   }
 }
 
@@ -184,9 +184,9 @@ export function goToSection(target: string, push: (path: string) => void) {
 // ---------------------------------------------------------------------------
 export function useGoogleFont() {
   useEffect(() => {
-    if (document.getElementById("bookload-font")) return;
+    if (document.getElementById("booklod-font")) return;
     const link = document.createElement("link");
-    link.id = "bookload-font";
+    link.id = "booklod-font";
     link.rel = "stylesheet";
     link.href = "https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap";
     document.head.appendChild(link);

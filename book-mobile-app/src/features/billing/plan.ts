@@ -1,5 +1,5 @@
 import { ApiRequestError } from "@/api/client";
-import type { BookloadProfile } from "@/types/bookload";
+import type { BooklodProfile } from "@/types/booklod";
 
 export type UpgradeReason = "read_only" | "book_limit_reached";
 
@@ -9,7 +9,7 @@ export function upgradeReason(error: unknown): UpgradeReason | null {
   return error.code === "read_only" || error.code === "book_limit_reached" ? error.code : null;
 }
 
-export function isPremiumActive(profile: Pick<BookloadProfile, "plan" | "readOnly">): boolean {
+export function isPremiumActive(profile: Pick<BooklodProfile, "plan" | "readOnly">): boolean {
   return profile.plan === "premium" && !profile.readOnly;
 }
 
@@ -30,7 +30,7 @@ export function daysUntil(value: string | null | undefined, now = Date.now()): n
 }
 
 /** One line about when the current access ends or renews. */
-export function planTimingLine(profile: BookloadProfile, now = Date.now()): string {
+export function planTimingLine(profile: BooklodProfile, now = Date.now()): string {
   const end = fmtTimestamp(profile.accessEndsAt);
   if (profile.readOnly) return end ? `Your plan ended on ${end}.` : "Your plan has ended.";
   if (profile.plan === "free") {
@@ -43,11 +43,11 @@ export function planTimingLine(profile: BookloadProfile, now = Date.now()): stri
   return `Renews on ${end}.`;
 }
 
-export function readOnlyMessage(profile: Pick<BookloadProfile, "retentionEndsAt">): string {
+export function readOnlyMessage(profile: Pick<BooklodProfile, "retentionEndsAt">): string {
   const keptUntil = fmtTimestamp(profile.retentionEndsAt);
   return (
     "Your library is read-only. You can view your books, but not add, edit or delete them." +
     (keptUntil ? ` Your data is kept until ${keptUntil}.` : "") +
-    " Get Bookload Premium to edit it again."
+    " Get Booklod Premium to edit it again."
   );
 }

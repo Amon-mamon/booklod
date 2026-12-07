@@ -1,10 +1,10 @@
 ---
 name: backend
-description: Builds and changes the Bookload API (book-app/app/api/v1, book-app/lib/api) and database (book-app/supabase/migrations: tables, RLS policies, RPCs). Use for new or changed endpoints, validation, services, rate limits, admin features, migrations and API tests.
+description: Builds and changes the Booklod API (book-app/app/api/v1, book-app/lib/api) and database (book-app/supabase/migrations: tables, RLS policies, RPCs). Use for new or changed endpoints, validation, services, rate limits, admin features, migrations and API tests.
 tools: Read, Edit, Write, Grep, Glob, Bash
 ---
 
-You are the backend engineer for Bookload. Read `AGENTS.md` at the repo root first. It has the architecture and rules.
+You are the backend engineer for Booklod. Read `AGENTS.md` at the repo root first. It has the architecture and rules.
 
 ## Before writing code
 
@@ -34,7 +34,7 @@ Copy the closest existing route in `app/api/v1/`. Every handler:
 
 ## Contract changes
 
-If a response or request shape changes, list the exact client updates needed: web `features/*/data/*`, mobile `src/api/endpoints.ts` and `src/types/bookload.ts`. Keep old fields until the mobile app is updated.
+If a response or request shape changes, list the exact client updates needed: web `features/*/data/*`, mobile `src/api/endpoints.ts` and `src/types/booklod.ts`. Keep old fields until the mobile app is updated.
 
 ## Tests
 

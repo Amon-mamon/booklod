@@ -18,7 +18,7 @@ import { pickCompressedImage } from "@/lib/images";
 import { useAuth } from "@/providers/AuthProvider";
 import { useToast } from "@/providers/ToastProvider";
 import { C, radius } from "@/theme";
-import type { BookloadProfile } from "@/types/bookload";
+import type { BooklodProfile } from "@/types/booklod";
 import { NavRow, ToggleRow } from "../components/Rows";
 import { DeleteDataSheet, FeedbackSheet, HelpSheet } from "../components/ProfileSheets";
 import { useAppSettings, useDeleteAccountData, useIsAdmin, useProfile, useShareShelf, useUpdateProfile } from "../hooks/useProfile";
@@ -41,7 +41,7 @@ export function ProfileScreen() {
   );
 }
 
-function ProfileContent({ profile }: { profile: BookloadProfile }) {
+function ProfileContent({ profile }: { profile: BooklodProfile }) {
   const toast = useToast();
   const { signOut } = useAuth();
   const updateProfile = useUpdateProfile();
@@ -244,7 +244,7 @@ function ProfileContent({ profile }: { profile: BookloadProfile }) {
 
       <SectionHeading>About</SectionHeading>
       <Card style={styles.group}>
-        <NavRow icon={Info} label="About Bookload" onPress={() => openWeb("/about")} />
+        <NavRow icon={Info} label="About Booklod" onPress={() => openWeb("/about")} />
         <NavRow icon={Shield} label="Privacy Policy" onPress={() => openWeb("/privacy")} />
         <NavRow icon={FileText} label="Terms of Service" onPress={() => openWeb("/terms")} last />
       </Card>
@@ -260,7 +260,7 @@ function ProfileContent({ profile }: { profile: BookloadProfile }) {
 
       <SectionHeading>Account</SectionHeading>
       <Card style={styles.group}>
-        <NavRow label="Delete Bookload Data" onPress={() => setSheet("delete")} danger />
+        <NavRow label="Delete Booklod Data" onPress={() => setSheet("delete")} danger />
         <NavRow icon={LogOut} label="Sign Out" onPress={() => setSheet("signout")} last />
       </Card>
 
@@ -269,7 +269,7 @@ function ProfileContent({ profile }: { profile: BookloadProfile }) {
       <HelpSheet visible={sheet === "help"} onClose={() => setSheet(null)} supportEmail={settings?.support_email} />
       <ConfirmSheet
         visible={sheet === "signout"}
-        title="Sign out of Bookload?"
+        title="Sign out of Booklod?"
         body="Your books and settings stay saved — you can sign back in anytime."
         confirmLabel="Sign Out"
         loading={signingOut}
@@ -280,7 +280,7 @@ function ProfileContent({ profile }: { profile: BookloadProfile }) {
   );
 }
 
-function Avatar({ profile, size, loading }: { profile: BookloadProfile; size: number; loading?: boolean }) {
+function Avatar({ profile, size, loading }: { profile: BooklodProfile; size: number; loading?: boolean }) {
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.green, overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
       {loading ? (

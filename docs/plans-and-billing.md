@@ -3,7 +3,7 @@
 How the pricing in [01-pricing.md](01-pricing.md) is built. Decisions (owner, 5 Dec 2026):
 
 - Every library is stored in Supabase (cloud) on every plan. There is no device-only storage.
-- Real purchases go through **App Store / Google Play in-app purchases via RevenueCat**, in the mobile app only. The web shows plans and status and says "Upgrade in the Bookload app".
+- Real purchases go through **App Store / Google Play in-app purchases via RevenueCat**, in the mobile app only. The web shows plans and status and says "Upgrade in the Booklod app".
 - The server is the source of truth. It never trusts the client about purchases; it asks RevenueCat.
 - The 3-month Free period starts at the user's signup (`auth.users.created_at`). Existing users are test data, so no migration grace period is needed.
 
@@ -12,17 +12,17 @@ How the pricing in [01-pricing.md](01-pricing.md) is built. Decisions (owner, 5 
 | Plan row id | Kind | Store product id (same on both stores) | Store type | Price | Effect |
 |---|---|---|---|---|---|
 | `free` | plan | none | none | ₱0 | 5 books, 3 months from signup |
-| `premium` | plan | `bookload_premium_yearly` | Auto-renewing subscription, 1 year | ₱149 | 100 books + purchased slots |
-| `slots_15` | addon | `bookload_slots_15` | Consumable (stackable) | ₱49 | +15 permanent slots |
-| `slots_50` | addon | `bookload_slots_50` | Consumable (stackable) | ₱99 | +50 permanent slots |
+| `premium` | plan | `booklod_premium_yearly` | Auto-renewing subscription, 1 year | ₱149 | 100 books + purchased slots |
+| `slots_15` | addon | `booklod_slots_15` | Consumable (stackable) | ₱49 | +15 permanent slots |
+| `slots_50` | addon | `booklod_slots_50` | Consumable (stackable) | ₱99 | +50 permanent slots |
 
-RevenueCat: one entitlement **`premium`** attached to `bookload_premium_yearly`; offering `default` with the subscription package. The slot packs are fetched as store products by id.
+RevenueCat: one entitlement **`premium`** attached to `booklod_premium_yearly`; offering `default` with the subscription package. The slot packs are fetched as store products by id.
 
-On Google Play, RevenueCat reports subscriptions as `productId:basePlanId` (`bookload_premium_yearly:yearly`), so the server matches on the part before `:`. Premium status comes from the store-agnostic `premium` entitlement. Sandbox **subscriptions** grant Premium, because Apple's App Review buys in sandbox against the production server, and sandbox subscriptions expire within hours on their own. Sandbox **slot packs** are permanent, so they only count for user ids listed in `BILLING_SANDBOX_USER_IDS` (your test accounts). Otherwise any TestFlight tester could stack free slots.
+On Google Play, RevenueCat reports subscriptions as `productId:basePlanId` (`booklod_premium_yearly:yearly`), so the server matches on the part before `:`. Premium status comes from the store-agnostic `premium` entitlement. Sandbox **subscriptions** grant Premium, because Apple's App Review buys in sandbox against the production server, and sandbox subscriptions expire within hours on their own. Sandbox **slot packs** are permanent, so they only count for user ids listed in `BILLING_SANDBOX_USER_IDS` (your test accounts). Otherwise any TestFlight tester could stack free slots.
 
 The real price is whatever the store charges. `plans.price_cents` is display-only (pricing page, web). Keep them in sync by hand.
 
-Slot packs are consumables, so the stores won't "restore" them. Our database records each purchase permanently against the Bookload account (RevenueCat app user id = Supabase user id), and that is what makes them permanent.
+Slot packs are consumables, so the stores won't "restore" them. Our database records each purchase permanently against the Booklod account (RevenueCat app user id = Supabase user id), and that is what makes them permanent.
 
 ## Entitlement rules (computed in `plan_for_user`)
 
@@ -45,7 +45,7 @@ else:              readOnly true, plan = premium if they ever had it else free, 
 ## API contract
 
 ### Profile (`GET /api/v1/me`, and every endpoint returning `{ profile }`)
-Server-owned fields on `BookloadProfile` (never written to `profiles.data`):
+Server-owned fields on `BooklodProfile` (never written to `profiles.data`):
 
 ```ts
 plan: "free" | "premium";
@@ -78,7 +78,7 @@ The client calls this after a purchase, after a restore, and on app start when s
 - Idempotent: replays change nothing. Respond 200 fast.
 
 ### New error codes (`ApiErrorCode`)
-- `read_only` → 403: "Your library is read-only. Get Bookload Premium in the Bookload app to edit it again."
+- `read_only` → 403: "Your library is read-only. Get Booklod Premium in the Booklod app to edit it again."
 - `book_limit_reached` → 403: "You've reached your plan's limit of N books."
 
 Clients branch on these codes to show the upgrade prompt.
@@ -94,7 +94,6 @@ Clients branch on these codes to show the upgrade prompt.
 - `plan_for_user`: rewrite per the rules above, returning every profile field listed.
 - `save_library_snapshot`: when `readOnly`, raise a dedicated SQLSTATE that the API maps to `read_only`.
 - All `'starter'` fallbacks (`plan_for_user`, `admin_list_users`) → the computed plan.
-- Rename every "Booklod" string to "Bookload".
 
 ## Env vars
 
@@ -111,6 +110,6 @@ Clients branch on these codes to show the upgrade prompt.
 
 **Mobile:** `react-native-purchases`. Configure with the platform key, `Purchases.logIn(user.id)` after sign-in and `logOut` on sign-out. The paywall shows store-localized prices, the period, auto-renew wording, and links to Terms and Privacy (store requirement). It has Restore Purchases and Manage Subscription buttons. After any purchase or restore → `POST /billing/sync` → refresh profile and library. Without keys (Expo Go / unconfigured): show "Purchases aren't available in this build", don't crash.
 
-**Web:** pricing page from `/plans`. Profile shows plan, limit usage, renewal/expiry, Read-Only banner with `retentionEndsAt`, and "Upgrade in the Bookload app" (store links). No buy buttons.
+**Web:** pricing page from `/plans`. Profile shows plan, limit usage, renewal/expiry, Read-Only banner with `retentionEndsAt`, and "Upgrade in the Booklod app" (store links). No buy buttons.
 
 **Both:** library shows `n / bookLimit`; add/edit/delete are disabled with an explanation when `readOnly`; on `read_only` / `book_limit_reached` show the upgrade prompt. Terms and Privacy pages/links are always reachable, including in the app and on the paywall.

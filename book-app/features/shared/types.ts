@@ -36,7 +36,7 @@ export type PlanId = "free" | "premium";
 export type PlanStatus = "active" | "canceled" | "expired";
 export type BillingSource = "default" | "admin" | "payment";
 
-export interface BookloadProfile {
+export interface BooklodProfile {
   name: string;
   email: string;
   provider: string;

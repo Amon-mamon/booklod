@@ -126,7 +126,7 @@ export function parsePlanInput(raw: unknown, mode: "create" | "update"): PlanRow
   if (canShare !== undefined) row.can_share = canShare;
   // Plans are only sold through the app stores now; nothing is self-service.
   const selfService = bool(input, "selfService");
-  if (selfService === true) bad("\"selfService\" is no longer supported. Plans are purchased in the Bookload app.");
+  if (selfService === true) bad("\"selfService\" is no longer supported. Plans are purchased in the Booklod app.");
   if (selfService !== undefined) row.self_service = false;
   const isActive = bool(input, "isActive");
   if (isActive !== undefined) row.is_active = isActive;
@@ -145,7 +145,7 @@ export function parsePlanInput(raw: unknown, mode: "create" | "update"): PlanRow
     const storeProductId = str(input, "storeProductId", 100, 1);
     if (storeProductId !== undefined) {
       if (!STORE_PRODUCT_ID_PATTERN.test(storeProductId)) {
-        bad("\"storeProductId\" must be lowercase letters, digits, _ or . (e.g. bookload_slots_15).");
+        bad("\"storeProductId\" must be lowercase letters, digits, _ or . (e.g. booklod_slots_15).");
       }
       row.store_product_id = storeProductId;
     }
@@ -265,7 +265,7 @@ export type AppSettings = {
 };
 
 export const PRICING_FOOTNOTE =
-  "Prices are in Philippine pesos (PHP). Purchases are made in the Bookload mobile app through the App Store or Google Play.";
+  "Prices are in Philippine pesos (PHP). Purchases are made in the Booklod mobile app through the App Store or Google Play.";
 
 export const DEFAULT_SETTINGS: AppSettings = {
   announcement_enabled: false,

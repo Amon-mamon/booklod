@@ -2,7 +2,7 @@
 
 Guide for coding agents (Claude Code, Codex, Cursor, …) working in this repo. Read it before changing code.
 
-## What Bookload is
+## What Booklod is
 
 A personal reading tracker: users log books (status, dates, rating, notes), see a yearly reading digest, share a public shelf by code, and have a subscription plan. Admins manage users, plans and app settings.
 
@@ -84,7 +84,7 @@ export const PUT = handler(async (request: Request, context: Context) => {
 
 1. **Secrets:** `SUPABASE_SERVICE_ROLE_KEY`, `REVENUECAT_SECRET_API_KEY` and `REVENUECAT_WEBHOOK_AUTH` are server-only. Never prefix it `NEXT_PUBLIC_`/`EXPO_PUBLIC_`, never import `service-client.ts` from client code, never commit `.env*`.
 2. **Service-role queries bypass RLS.** Scope each one by `user.id` (or admin check) by hand.
-3. **Changing an API contract means changing both clients**: web `features/*/data`, mobile `api/endpoints.ts` + `types/bookload.ts`, in the same change.
+3. **Changing an API contract means changing both clients**: web `features/*/data`, mobile `api/endpoints.ts` + `types/booklod.ts`, in the same change.
 4. New endpoints need auth, validation, a rate limit on writes, and a test in `lib/api/__tests__`.
 5. Keep changes scoped. No new dependencies or infrastructure without saying why the current stack can't do it.
 6. Git: work on `dev` or a feature branch. Don't commit or push unless asked.

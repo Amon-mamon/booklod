@@ -1,6 +1,6 @@
 import { getSupabaseClient } from "../../../lib/supabase/client";
 import { apiFetch, publicApiFetch } from "../../shared/api-client";
-import type { BookloadProfile } from "../../shared/types";
+import type { BooklodProfile } from "../../shared/types";
 
 export interface PublicPlan {
   id: string;
@@ -32,11 +32,11 @@ export interface AppSettings {
 export interface ProfilePatch {
   name?: string;
   photoUrl?: string;
-  notifications?: Partial<BookloadProfile["notifications"]>;
+  notifications?: Partial<BooklodProfile["notifications"]>;
 }
 
 export interface MeResponse {
-  profile: BookloadProfile;
+  profile: BooklodProfile;
   isAdmin: boolean;
 }
 
@@ -46,16 +46,16 @@ export interface MeResponse {
  * default profile on first call.
  */
 export async function loadMe(): Promise<MeResponse> {
-  const res = await apiFetch<{ profile: BookloadProfile; isAdmin?: boolean }>("/api/v1/me");
+  const res = await apiFetch<{ profile: BooklodProfile; isAdmin?: boolean }>("/api/v1/me");
   return { profile: res.profile, isAdmin: res.isAdmin === true };
 }
 
-export async function updateMyProfile(patch: ProfilePatch): Promise<BookloadProfile> {
+export async function updateMyProfile(patch: ProfilePatch): Promise<BooklodProfile> {
   const body: ProfilePatch = {};
   if (patch.name !== undefined) body.name = patch.name;
   if (patch.photoUrl !== undefined) body.photoUrl = patch.photoUrl;
   if (patch.notifications !== undefined) body.notifications = patch.notifications;
-  const res = await apiFetch<{ profile: BookloadProfile }>("/api/v1/me", {
+  const res = await apiFetch<{ profile: BooklodProfile }>("/api/v1/me", {
     method: "PATCH",
     body: JSON.stringify(body),
   });
@@ -127,13 +127,13 @@ export function intervalLabel(interval: PublicPlan["billingInterval"]): string {
 // snapshot itself, so only titles/authors/status are ever published.
 // ---------------------------------------------------------------------------
 /** Turns sharing on, or refreshes the published snapshot. Returns the updated profile. */
-export async function publishMyShelf(): Promise<BookloadProfile> {
-  const res = await apiFetch<{ profile: BookloadProfile }>("/api/v1/share", { method: "POST" });
+export async function publishMyShelf(): Promise<BooklodProfile> {
+  const res = await apiFetch<{ profile: BooklodProfile }>("/api/v1/share", { method: "POST" });
   return res.profile;
 }
 
-export async function unpublishMyShelf(): Promise<BookloadProfile> {
-  const res = await apiFetch<{ profile: BookloadProfile }>("/api/v1/share", { method: "DELETE" });
+export async function unpublishMyShelf(): Promise<BooklodProfile> {
+  const res = await apiFetch<{ profile: BooklodProfile }>("/api/v1/share", { method: "DELETE" });
   return res.profile;
 }
 

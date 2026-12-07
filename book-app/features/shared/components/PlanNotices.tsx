@@ -6,7 +6,7 @@ import { fmtIsoDate, storeLinks } from "../plan";
 import type { PlanLimitCode } from "../api-client";
 
 // ---------------------------------------------------------------------------
-// Store links: "Get the Bookload app". Renders nothing when no store URL is set.
+// Store links: "Get the Booklod app". Renders nothing when no store URL is set.
 // ---------------------------------------------------------------------------
 export function StoreLinks({ dark = false, className = "" }: { dark?: boolean; className?: string }) {
   const links = storeLinks();
@@ -41,8 +41,8 @@ export function ReadOnlyBanner({ retentionEndsAt, className = "" }: { retentionE
         <Lock size={14} aria-hidden style={{ color: C.orange }} /> Your library is read-only
       </p>
       <p className="text-xs mt-1 leading-relaxed" style={{ color: C.navy }}>
-        You can view your books, but you can&apos;t add, edit or delete them. Get Bookload Premium in the
-        Bookload app to edit your library again.
+        You can view your books, but you can&apos;t add, edit or delete them. Get Booklod Premium in the
+        Booklod app to edit your library again.
         {keptUntil ? ` Your library is kept until ${keptUntil}.` : ""}
       </p>
     </div>
@@ -67,13 +67,13 @@ export function UpgradePromptModal({ prompt, onClose }: { prompt: UpgradePrompt;
   const message =
     prompt.message ||
     (readOnly
-      ? "Your library is read-only. Get Bookload Premium in the Bookload app to edit it again."
+      ? "Your library is read-only. Get Booklod Premium in the Booklod app to edit it again."
       : "You've reached your plan's limit of books.");
   const note = readOnly
-    ? "Upgrade in the Bookload app to add, edit and delete books again."
+    ? "Upgrade in the Booklod app to add, edit and delete books again."
     : prompt.plan === "premium"
-      ? "Add room with a Permanent Library Expansion (+15 or +50 slots) in the Bookload app."
-      : "Upgrade to Bookload Premium in the Bookload app for up to 100 books.";
+      ? "Add room with a Permanent Library Expansion (+15 or +50 slots) in the Booklod app."
+      : "Upgrade to Booklod Premium in the Booklod app for up to 100 books.";
   const hasStores = storeLinks().length > 0;
 
   return (
@@ -99,7 +99,7 @@ export function UpgradePromptModal({ prompt, onClose }: { prompt: UpgradePrompt;
         <p className="text-sm leading-relaxed mt-2" style={{ color: C.muted }}>{note}</p>
         {hasStores ? (
           <>
-            <p className="text-xs font-semibold mt-4 mb-2" style={{ color: C.navy }}>Get the Bookload app</p>
+            <p className="text-xs font-semibold mt-4 mb-2" style={{ color: C.navy }}>Get the Booklod app</p>
             <StoreLinks />
           </>
         ) : null}

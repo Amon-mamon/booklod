@@ -1,4 +1,4 @@
-import type { BookRecord, BookloadProfile } from "../../features/shared/types";
+import type { BookRecord, BooklodProfile } from "../../features/shared/types";
 import { ApiError } from "./http";
 
 const FORMATS = ["Physical", "E-book", "Kindle"] as const;
@@ -162,8 +162,8 @@ export function parseBook(input: unknown, id: string, createdAt?: number): BookR
   return book;
 }
 
-export type ProfilePatch = Partial<Pick<BookloadProfile, "name" | "photoUrl">> & {
-  notifications?: Partial<BookloadProfile["notifications"]>;
+export type ProfilePatch = Partial<Pick<BooklodProfile, "name" | "photoUrl">> & {
+  notifications?: Partial<BooklodProfile["notifications"]>;
 };
 
 /**
@@ -174,7 +174,7 @@ export type ProfilePatch = Partial<Pick<BookloadProfile, "name" | "photoUrl">> &
 export function parseProfilePatch(input: unknown): ProfilePatch {
   if (!isRecord(input)) bad("Request body must be a JSON object.");
   if (input.plan !== undefined) {
-    bad("\"plan\" can't be changed here. Plans are purchased in the Bookload app.");
+    bad("\"plan\" can't be changed here. Plans are purchased in the Booklod app.");
   }
   const patch: ProfilePatch = {};
 

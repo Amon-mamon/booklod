@@ -1,6 +1,6 @@
 import { Archive, Book, BookMarked, Gift, MapPin, Tablet, Users, type LucideIcon } from "lucide-react-native";
 import { C } from "@/theme";
-import type { BookFormat, BookRecord, OwnershipStatus, ReadingStatus } from "@/types/bookload";
+import type { BookFormat, BookRecord, OwnershipStatus, ReadingStatus } from "@/types/booklod";
 
 // Mirrors book-app/features/shared/shared.ts so both apps label books the same.
 

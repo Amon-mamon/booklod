@@ -13,7 +13,7 @@ import { TextField } from "@/components/ui/TextField";
 import { formatPrice, intervalLabel } from "@/features/profile/hooks/useProfile";
 import { useToast } from "@/providers/ToastProvider";
 import { C } from "@/theme";
-import type { AdminPlan, AdminUserDetail, AppSettings, BillingInterval } from "@/types/bookload";
+import type { AdminPlan, AdminUserDetail, AppSettings, BillingInterval } from "@/types/booklod";
 import {
   ADMIN_PAGE_SIZE,
   centsToInput,
@@ -602,7 +602,7 @@ function PlanForm({ plan }: { plan: AdminPlan | null }) {
         <SwitchRow label="Active (shown to users)" value={isActive} onChange={setIsActive} />
         {priceChanged ? (
           <AppText size={11} color={C.orange} style={{ marginTop: 8 }}>
-            This only changes the price shown in Bookload. Change the real price in App Store Connect and Google Play Console too.
+            This only changes the price shown in Booklod. Change the real price in App Store Connect and Google Play Console too.
           </AppText>
         ) : null}
       </Card>

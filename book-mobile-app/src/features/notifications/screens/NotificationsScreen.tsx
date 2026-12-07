@@ -31,14 +31,14 @@ export function NotificationsScreen() {
                 <Megaphone size={18} color={C.orange} />
               </View>
               <View style={{ flex: 1 }}>
-                <AppText weight="medium">From Bookload</AppText>
+                <AppText weight="medium">From Booklod</AppText>
                 <AppText color={C.muted} style={{ marginTop: 2 }}>
                   {announcement}
                 </AppText>
               </View>
             </Card>
           ) : (
-            <EmptyState icon={Bell} title="You're all caught up" subtitle="Updates about Bookload will show up here." />
+            <EmptyState icon={Bell} title="You're all caught up" subtitle="Updates about Booklod will show up here." />
           )}
         </ScrollView>
       )}

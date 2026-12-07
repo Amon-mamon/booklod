@@ -1,5 +1,5 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import type { BookloadProfile } from "../../../features/shared/types";
+import type { BooklodProfile } from "../../../features/shared/types";
 import { createServiceClient, isServiceRoleConfigured } from "../auth";
 import { ApiError, fromDatabaseError } from "../http";
 import type { ProfilePatch } from "../validation";
@@ -12,13 +12,13 @@ const DEFAULT_NOTIFICATIONS = {
 };
 
 /** Mirrors the default profile the web app creates on first sign-in. */
-export function defaultProfile(user: User): BookloadProfile {
+export function defaultProfile(user: User): BooklodProfile {
   const metadata = user.user_metadata || {};
   const provider = user.app_metadata?.provider || "email";
   const displayName: string = metadata.full_name || metadata.name || "";
   return withPlan(
     {
-      name: displayName || user.email?.split("@")[0] || "Bookload Reader",
+      name: displayName || user.email?.split("@")[0] || "Booklod Reader",
       email: user.email || "",
       provider: provider === "google" ? "Google" : provider === "apple" ? "Apple" : "Email",
       avatarInitial: (displayName || user.email || "B")[0].toUpperCase(),
@@ -33,7 +33,7 @@ export function defaultProfile(user: User): BookloadProfile {
 
 /** Server-owned plan fields, as returned by plan_for_user() / my_plan(). */
 export type EffectivePlan = Pick<
-  BookloadProfile,
+  BooklodProfile,
   | "plan"
   | "planName"
   | "canShare"
@@ -115,7 +115,7 @@ export function toPlan(data: unknown): EffectivePlan {
   const baseLimit = int(raw.baseLimit, plan === "premium" ? 100 : 5);
   return {
     plan,
-    planName: typeof raw.name === "string" && raw.name ? raw.name : plan === "premium" ? "Bookload Premium" : "Free",
+    planName: typeof raw.name === "string" && raw.name ? raw.name : plan === "premium" ? "Booklod Premium" : "Free",
     canShare: raw.canShare === true,
     bookLimit: int(raw.bookLimit, baseLimit),
     baseLimit,
@@ -134,20 +134,20 @@ function withPlan<T extends object>(profile: T, plan: EffectivePlan): T & Effect
 }
 
 /** Server-owned fields are never written back into profiles.data. */
-function storable(profile: Partial<BookloadProfile>): Record<string, unknown> {
+function storable(profile: Partial<BooklodProfile>): Record<string, unknown> {
   const rest: Record<string, unknown> = { ...profile };
   for (const key of SERVER_OWNED_FIELDS) delete rest[key];
   return rest;
 }
 
-async function writeProfile(supabase: SupabaseClient, userId: string, profile: BookloadProfile) {
+async function writeProfile(supabase: SupabaseClient, userId: string, profile: BooklodProfile) {
   const { error } = await supabase
     .from("profiles")
     .upsert({ id: userId, data: storable(profile) }, { onConflict: "id" });
   if (error) throw fromDatabaseError(error, "Unable to save your profile.");
 }
 
-async function readStoredProfile(supabase: SupabaseClient, user: User): Promise<BookloadProfile> {
+async function readStoredProfile(supabase: SupabaseClient, user: User): Promise<BooklodProfile> {
   const { data, error } = await supabase.from("profiles").select("data").eq("id", user.id).maybeSingle();
   if (error) throw fromDatabaseError(error, "Unable to load your profile.");
 
@@ -157,11 +157,11 @@ async function readStoredProfile(supabase: SupabaseClient, user: User): Promise<
     return fallback;
   }
   // Old rows may still hold a "plan" etc.; those are dropped here and filled in by withPlan.
-  return { ...fallback, ...(storable(data.data as Partial<BookloadProfile>) as Partial<BookloadProfile>) };
+  return { ...fallback, ...(storable(data.data as Partial<BooklodProfile>) as Partial<BooklodProfile>) };
 }
 
 /** Loads the profile (creating the default on first use) with the real plan applied. */
-export async function getOrCreateProfile(supabase: SupabaseClient, user: User): Promise<BookloadProfile> {
+export async function getOrCreateProfile(supabase: SupabaseClient, user: User): Promise<BooklodProfile> {
   const [profile, plan] = await Promise.all([readStoredProfile(supabase, user), getMyPlan(supabase)]);
   return withPlan(profile, plan);
 }
@@ -170,11 +170,11 @@ export async function updateProfile(
   supabase: SupabaseClient,
   user: User,
   patch: ProfilePatch,
-): Promise<BookloadProfile> {
+): Promise<BooklodProfile> {
   const current = await readStoredProfile(supabase, user);
   if (Object.keys(patch).length === 0) return withPlan(current, await getMyPlan(supabase));
 
-  const next: BookloadProfile = {
+  const next: BooklodProfile = {
     ...current,
     ...patch,
     notifications: { ...current.notifications, ...patch.notifications },
@@ -213,7 +213,7 @@ export async function deleteAccount(userId: string): Promise<{ authUserDeleted: 
 // Share Your Shelf. The plan check and snapshot are built in the database
 // (publish_my_shelf), so neither this API nor a client can skip them.
 // ---------------------------------------------------------------------------
-export async function publishShelf(supabase: SupabaseClient, user: User): Promise<BookloadProfile> {
+export async function publishShelf(supabase: SupabaseClient, user: User): Promise<BooklodProfile> {
   const { error } = await supabase.rpc("publish_my_shelf");
   if (error) {
     if (error.code === "42501") throw new ApiError("forbidden", "Sharing isn't included in your current plan.");
@@ -222,7 +222,7 @@ export async function publishShelf(supabase: SupabaseClient, user: User): Promis
   return getOrCreateProfile(supabase, user);
 }
 
-export async function stopSharing(supabase: SupabaseClient, user: User): Promise<BookloadProfile> {
+export async function stopSharing(supabase: SupabaseClient, user: User): Promise<BooklodProfile> {
   const { error } = await supabase.rpc("unpublish_my_shelf");
   if (error) throw fromDatabaseError(error, "Unable to turn off shelf sharing.");
   return getOrCreateProfile(supabase, user);

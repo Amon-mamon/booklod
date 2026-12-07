@@ -6,24 +6,24 @@
 
 ## 1. Who is responsible for your information?
 
-Bookload is operated by [LEGAL NAME / DEVELOPER NAME], located at [BUSINESS ADDRESS, PHILIPPINES] ("Bookload", "we", "us", or "our"). For purposes of the Philippine Data Privacy Act of 2012, we act as the personal information controller for personal data processed to provide and operate Bookload, unless a particular service provider acts as a separate controller under its own terms.
+Booklod is operated by [LEGAL NAME / DEVELOPER NAME], located at [BUSINESS ADDRESS, PHILIPPINES] ("Booklod", "we", "us", or "our"). For purposes of the Philippine Data Privacy Act of 2012, we act as the personal information controller for personal data processed to provide and operate Booklod, unless a particular service provider acts as a separate controller under its own terms.
 
 Privacy contact: [PRIVACY EMAIL]. If you have appointed a Data Protection Officer, insert their name or role and contact details here: [DPO NAME / CONTACT].
 
 ## 2. Information we may collect
 
-Depending on the features you use and the app configuration, Bookload may process the following categories of information:
+Depending on the features you use and the app configuration, Booklod may process the following categories of information:
 
-- **Account and profile information:** email address, username, account identifier, and authentication information needed to create and secure an account. Passwords should be handled by the authentication provider and stored in protected form; Bookload should never store plaintext passwords.
+- **Account and profile information:** email address, username, account identifier, and authentication information needed to create and secure an account. Passwords should be handled by the authentication provider and stored in protected form; Booklod should never store plaintext passwords.
 - **Library content:** book titles, authors, ISBNs or other identifiers, cover images, reading status, reading dates, progress, ratings, personal notes, tags, and other details you choose to save.
 - **Shared content:** the parts of your library you choose to share, plus information needed to create or deliver the share link or invitation.
-- **Subscription and purchase information:** product identifier, subscription status, renewal or expiry date, transaction or receipt reference, and purchase-restoration status. Apple or Google processes the payment. Bookload does not need your full payment-card number to validate an in-app purchase.
+- **Subscription and purchase information:** product identifier, subscription status, renewal or expiry date, transaction or receipt reference, and purchase-restoration status. Apple or Google processes the payment. Booklod does not need your full payment-card number to validate an in-app purchase.
 - **Device and technical information:** app version, operating system, device type, crash logs, diagnostic events, and basic service logs needed to secure, troubleshoot, and improve the app. Include advertising identifiers, precise location, contacts, or other sensitive device data only if the released app actually collects them and this policy is updated accordingly.
 - **Support communications:** information you provide when contacting support, such as your email address and the content of your message.
 
 ## 3. Where your library is stored
 
-Bookload stores library information and cover images for both Free and Premium accounts in cloud infrastructure, so that users can access their libraries on the web and mobile apps. Cloud data is associated with the user's account and is subject to the retention and deletion rules in this policy.
+Booklod stores library information and cover images for both Free and Premium accounts in cloud infrastructure, so that users can access their libraries on the web and mobile apps. Cloud data is associated with the user's account and is subject to the retention and deletion rules in this policy.
 
 Permanent library expansions increase the number of book slots attached to an account. They do not provide cloud storage independently of an active Premium subscription.
 
@@ -41,7 +41,7 @@ You may withdraw consent for processing that relies on consent, subject to legal
 
 ## 6. Sharing and service providers
 
-We do not sell personal information. We may share limited information with service providers that help us operate Bookload, such as cloud hosting and storage providers, authentication providers, database providers, crash-reporting or analytics providers (if enabled), customer-support providers, and Apple or Google for in-app purchase validation and subscription management.
+We do not sell personal information. We may share limited information with service providers that help us operate Booklod, such as cloud hosting and storage providers, authentication providers, database providers, crash-reporting or analytics providers (if enabled), customer-support providers, and Apple or Google for in-app purchase validation and subscription management.
 
 We may disclose information where required by law, to respond to valid legal process, to protect users or the service, or in connection with a business transfer, subject to applicable law and appropriate safeguards.
 
@@ -51,11 +51,11 @@ Before publication, list the actual providers and their roles here: [CLOUD HOSTI
 
 When you use a sharing feature, the information you select may be sent to the recipient or made accessible through a share link or other sharing mechanism. Anyone with access to a share link may be able to view the information included in that shared library, depending on the feature's settings. Do not share information you want to keep private.
 
-Bookload should clearly show what data will be shared and provide controls to stop or revoke a share link where the feature supports it.
+Booklod should clearly show what data will be shared and provide controls to stop or revoke a share link where the feature supports it.
 
 ## 8. Data retention
 
-For cloud library data associated with an expired Free period or Premium subscription, Bookload's intended retention period is up to one (1) year from expiration. During that period, the data may be placed in Read-Only Mode. At the end of the period, Bookload may delete cloud data that is no longer required, subject to applicable law.
+For cloud library data associated with an expired Free period or Premium subscription, Booklod's intended retention period is up to one (1) year from expiration. During that period, the data may be placed in Read-Only Mode. At the end of the period, Booklod may delete cloud data that is no longer required, subject to applicable law.
 
 If you request account deletion, we will delete or anonymize account-linked personal data within a reasonable period, except information we must retain by law or to establish, exercise, or defend legal claims. Backup copies may remain for a limited period until overwritten or securely deleted through our normal backup cycle. Insert the actual backup purge timeframe before publication: [BACKUP PURGE PERIOD].
 
@@ -71,7 +71,7 @@ To exercise a right, contact [PRIVACY EMAIL]. We may need to verify your identit
 
 You may request deletion through [IN-APP ACCOUNT DELETION LOCATION] or by contacting [PRIVACY EMAIL / ACCOUNT DELETION URL]. If the app supports account creation, implement an accessible in-app deletion flow and, where required by Google Play, a web-based deletion request route.
 
-Deleting your account is not the same as letting a subscription expire. Account deletion will result in deletion of associated cloud library data and account information, subject to lawful retention exceptions. It may also make permanent expansion entitlements unrecoverable. Cancel any Apple or Google subscription separately in the relevant store settings; deleting the Bookload account does not necessarily cancel the store subscription.
+Deleting your account is not the same as letting a subscription expire. Account deletion will result in deletion of associated cloud library data and account information, subject to lawful retention exceptions. It may also make permanent expansion entitlements unrecoverable. Cancel any Apple or Google subscription separately in the relevant store settings; deleting the Booklod account does not necessarily cancel the store subscription.
 
 ## 11. Security
 
@@ -83,7 +83,7 @@ Our service providers may process or store information in countries outside the 
 
 ## 13. Children
 
-Bookload is not designed to knowingly collect personal information from children who are not legally able to provide consent for the relevant processing. If a parent or guardian believes a child has provided personal data without appropriate authorization, contact [PRIVACY EMAIL] so we can review the request and take appropriate action.
+Booklod is not designed to knowingly collect personal information from children who are not legally able to provide consent for the relevant processing. If a parent or guardian believes a child has provided personal data without appropriate authorization, contact [PRIVACY EMAIL] so we can review the request and take appropriate action.
 
 ## 14. Changes to this Privacy Policy
 

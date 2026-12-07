@@ -8,20 +8,20 @@ import type {
   BookInput,
   BookRecord,
   BookSearchResult,
-  BookloadProfile,
+  BooklodProfile,
   LibrarySnapshot,
   ProfilePatch,
   ReadingDigest,
   SharedShelf,
-} from "@/types/bookload";
+} from "@/types/booklod";
 import { apiRequest } from "./client";
 
 // One function per API endpoint. See book-app/app/api/v1 for the server side.
 
 export const profileApi = {
   get: () =>
-    apiRequest<{ user: { id: string; email: string }; profile: BookloadProfile; isAdmin?: boolean }>("GET", "/me"),
-  update: (patch: ProfilePatch) => apiRequest<{ profile: BookloadProfile }>("PATCH", "/me", { body: patch }),
+    apiRequest<{ user: { id: string; email: string }; profile: BooklodProfile; isAdmin?: boolean }>("GET", "/me"),
+  update: (patch: ProfilePatch) => apiRequest<{ profile: BooklodProfile }>("PATCH", "/me", { body: patch }),
   deleteData: () => apiRequest<void>("DELETE", "/me"),
 };
 
@@ -39,8 +39,8 @@ export const digestApi = {
 };
 
 export const shareApi = {
-  publish: () => apiRequest<{ profile: BookloadProfile }>("POST", "/share"),
-  stop: () => apiRequest<{ profile: BookloadProfile }>("DELETE", "/share"),
+  publish: () => apiRequest<{ profile: BooklodProfile }>("POST", "/share"),
+  stop: () => apiRequest<{ profile: BooklodProfile }>("DELETE", "/share"),
   view: (code: string) =>
     apiRequest<{ shelf: SharedShelf }>("GET", `/shared-shelves/${encodeURIComponent(code)}`, { auth: false }),
 };
@@ -52,7 +52,7 @@ export const booksApi = {
 
 export const billingApi = {
   /** Server re-reads purchases from RevenueCat. Call after purchase, restore, and on app start. */
-  sync: () => apiRequest<{ profile: BookloadProfile }>("POST", "/billing/sync"),
+  sync: () => apiRequest<{ profile: BooklodProfile }>("POST", "/billing/sync"),
 };
 
 export const catalogApi = {

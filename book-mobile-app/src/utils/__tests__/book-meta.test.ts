@@ -1,5 +1,5 @@
 import { C } from "@/theme";
-import type { BookRecord } from "@/types/bookload";
+import type { BookRecord } from "@/types/booklod";
 import { cardStatusText, filterBooks, statusColor } from "../book-meta";
 import { fromISODate, toISODate } from "../dates";
 import { niceMax } from "@/features/digest/components/MonthlyBarChart";

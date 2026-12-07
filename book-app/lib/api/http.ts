@@ -130,7 +130,7 @@ export const SQLSTATE_READ_ONLY = "BKRO1";
 export const SQLSTATE_BOOK_LIMIT = "BKLM1";
 
 export const READ_ONLY_MESSAGE =
-  "Your library is read-only. Get Bookload Premium in the Bookload app to edit it again.";
+  "Your library is read-only. Get Booklod Premium in the Booklod app to edit it again.";
 
 export function readOnlyError(): ApiError {
   return new ApiError("read_only", READ_ONLY_MESSAGE);

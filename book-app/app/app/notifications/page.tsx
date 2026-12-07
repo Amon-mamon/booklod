@@ -20,12 +20,12 @@ export default function NotificationsRoute() {
             <Megaphone size={18} style={{ color: C.orange }} />
           </div>
           <div>
-            <p className="text-sm font-medium" style={{ color: C.navy }}>From Bookload</p>
+            <p className="text-sm font-medium" style={{ color: C.navy }}>From Booklod</p>
             <p className="text-sm mt-0.5" style={{ color: C.muted }}>{announcement}</p>
           </div>
         </div>
       ) : (
-        <EmptyState icon={Bell} title="You're all caught up" subtitle="Updates about Bookload will show up here." />
+        <EmptyState icon={Bell} title="You're all caught up" subtitle="Updates about Booklod will show up here." />
       )}
     </div>
   );

@@ -1,4 +1,4 @@
-import type { BookloadProfile } from "./types";
+import type { BooklodProfile } from "./types";
 
 // Store listing URLs are public (NEXT_PUBLIC_*). Each link is hidden when unset.
 // Read with literal property names so Next can inline them at build time.
@@ -42,7 +42,7 @@ export function daysUntil(iso: string | null | undefined, now = Date.now()): num
 }
 
 type PlanFields = Pick<
-  BookloadProfile,
+  BooklodProfile,
   "plan" | "planStatus" | "readOnly" | "accessEndsAt" | "willRenew" | "bookLimit" | "extraSlots" | "baseLimit"
 >;
 
@@ -62,7 +62,7 @@ export function accessLine(profile: PlanFields, now = Date.now()): string {
 }
 
 /** True when the library can't take another book. */
-export function atBookLimit(profile: Pick<BookloadProfile, "bookLimit">, bookCount: number): boolean {
+export function atBookLimit(profile: Pick<BooklodProfile, "bookLimit">, bookCount: number): boolean {
   return typeof profile.bookLimit === "number" && bookCount >= profile.bookLimit;
 }
 
@@ -76,4 +76,4 @@ export function extraSlotsNote(profile: PlanFields): string {
 }
 
 export const READ_ONLY_MESSAGE =
-  "Your library is read-only. Get Bookload Premium in the Bookload app to edit it again.";
+  "Your library is read-only. Get Booklod Premium in the Booklod app to edit it again.";

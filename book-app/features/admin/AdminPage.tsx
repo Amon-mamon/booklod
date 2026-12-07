@@ -772,7 +772,7 @@ function PlanEditor({ plan, showToast, onDone }: { plan: AdminPlan | null; showT
             <input className={inputClass} style={inputStyle} inputMode="numeric" value={kind === "addon" ? slots : ""} disabled={kind !== "addon"} onChange={(e) => setSlots(e.target.value)} />
           </Field>
           <Field label="Store product id" hint="Same id on App Store and Google Play">
-            <input className={inputClass} style={inputStyle} value={storeProductId} maxLength={100} onChange={(e) => setStoreProductId(e.target.value)} placeholder="bookload_premium_yearly" />
+            <input className={inputClass} style={inputStyle} value={storeProductId} maxLength={100} onChange={(e) => setStoreProductId(e.target.value)} placeholder="booklod_premium_yearly" />
           </Field>
         </div>
         <Field label="Features" hint="One per line. Shown on the pricing page.">

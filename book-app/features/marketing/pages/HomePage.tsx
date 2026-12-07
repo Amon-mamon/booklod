@@ -27,8 +27,8 @@ export function HomePage() {
       }, 50);
     }
     tryScroll();
-    window.addEventListener("bookload:scroll-request", tryScroll);
-    return () => window.removeEventListener("bookload:scroll-request", tryScroll);
+    window.addEventListener("booklod:scroll-request", tryScroll);
+    return () => window.removeEventListener("booklod:scroll-request", tryScroll);
   }, []);
 
   const primaryLabel = "Get Started Free";
@@ -73,7 +73,7 @@ export function HomePage() {
           <div className="min-w-0 flex justify-center sm:justify-end" style={{ flex: "0 1 56%" }}>
             <img
               src={HERO_IMAGE}
-              alt="The Bookload app on a phone showing My Library and the 2026 Reading Digest, next to a stack of books, an open book, and a cup of coffee"
+              alt="The Booklod app on a phone showing My Library and the 2026 Reading Digest, next to a stack of books, an open book, and a cup of coffee"
               className="h-auto"
               style={{ width: "100%", maxWidth: 480 }}
             />

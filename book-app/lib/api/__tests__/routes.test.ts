@@ -23,9 +23,9 @@ const EXPIRED_PLAN = {
   retentionEndsAt: "2028-03-05T00:00:00+00:00",
 };
 const BILLING_PLANS = [
-  { id: "premium", kind: "plan", slots: null, store_product_id: "bookload_premium_yearly" },
-  { id: "slots_15", kind: "addon", slots: 15, store_product_id: "bookload_slots_15" },
-  { id: "slots_50", kind: "addon", slots: 50, store_product_id: "bookload_slots_50" },
+  { id: "premium", kind: "plan", slots: null, store_product_id: "booklod_premium_yearly" },
+  { id: "slots_15", kind: "addon", slots: 15, store_product_id: "booklod_slots_15" },
+  { id: "slots_50", kind: "addon", slots: 50, store_product_id: "booklod_slots_50" },
 ];
 
 const state = vi.hoisted(() => ({
@@ -245,7 +245,7 @@ describe("API routes", () => {
     expect(add.status).toBe(403);
     const body = await add.json();
     expect(body.error.code).toBe("read_only");
-    expect(body.error.message).toMatch(/read-only.*Bookload Premium/);
+    expect(body.error.message).toMatch(/read-only.*Booklod Premium/);
 
     const edit = await putBook(
       req("/api/v1/library/books/b_1", { method: "PUT", body: JSON.stringify({ book: { title: "Edited" } }) }),
@@ -328,9 +328,9 @@ describe("billing routes", () => {
   it("sync reads RevenueCat (never the body) and returns the profile", async () => {
     const fetchMock = rcResponse({
       subscriber: {
-        entitlements: { premium: { expires_date: future, product_identifier: "bookload_premium_yearly" } },
-        subscriptions: { bookload_premium_yearly: { expires_date: future, store: "app_store", is_sandbox: true } },
-        non_subscriptions: { bookload_slots_15: [{ id: "rc1", store_transaction_id: "1000001", purchase_date: "2026-12-01T00:00:00Z", store: "app_store" }] },
+        entitlements: { premium: { expires_date: future, product_identifier: "booklod_premium_yearly" } },
+        subscriptions: { booklod_premium_yearly: { expires_date: future, store: "app_store", is_sandbox: true } },
+        non_subscriptions: { booklod_slots_15: [{ id: "rc1", store_transaction_id: "1000001", purchase_date: "2026-12-01T00:00:00Z", store: "app_store" }] },
       },
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -346,7 +346,7 @@ describe("billing routes", () => {
     const apply = state.rpcCalls.find((c) => c.name === "billing_apply_subscription");
     expect(apply?.args).toMatchObject({ p_user_id: "user-1", p_expires_at: future, p_will_renew: true, p_store: "app_store" });
     const purchase = state.rpcCalls.find((c) => c.name === "billing_record_purchase");
-    expect(purchase?.args).toMatchObject({ p_transaction_id: "1000001", p_store_product_id: "bookload_slots_15" });
+    expect(purchase?.args).toMatchObject({ p_transaction_id: "1000001", p_store_product_id: "booklod_slots_15" });
     expect(purchase?.args).not.toHaveProperty("p_slots");
   });
 
@@ -407,7 +407,7 @@ describe("billing routes", () => {
     const fetchMock = rcResponse({ subscriber: { entitlements: {}, subscriptions: {}, non_subscriptions: {} } });
     vi.stubGlobal("fetch", fetchMock);
     const res = await billingWebhook(
-      webhook({ event: { type: "CANCELLATION", app_user_id: USER.toUpperCase(), product_id: "bookload_slots_50", transaction_id: "GPA.1234-5678" } }),
+      webhook({ event: { type: "CANCELLATION", app_user_id: USER.toUpperCase(), product_id: "booklod_slots_50", transaction_id: "GPA.1234-5678" } }),
     );
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, ignored: false });
@@ -422,7 +422,7 @@ describe("billing routes", () => {
     state.knownUsers = [USER];
     vi.stubGlobal("fetch", rcResponse({ subscriber: {} }));
     await billingWebhook(
-      webhook({ event: { type: "CANCELLATION", app_user_id: USER, product_id: "bookload_premium_yearly", transaction_id: "999" } }),
+      webhook({ event: { type: "CANCELLATION", app_user_id: USER, product_id: "booklod_premium_yearly", transaction_id: "999" } }),
     );
     expect(state.rpcCalls.map((c) => c.name)).not.toContain("billing_mark_refunded");
   });
@@ -445,9 +445,9 @@ describe("billing routes", () => {
     const subscriber = {
       subscriber: {
         entitlements: { premium: { expires_date: future } },
-        subscriptions: { bookload_premium_yearly: { expires_date: future, store: "app_store", is_sandbox: true } },
+        subscriptions: { booklod_premium_yearly: { expires_date: future, store: "app_store", is_sandbox: true } },
         non_subscriptions: {
-          bookload_slots_50: [{ id: "rc_s", store_transaction_id: "3000000001", purchase_date: future, store: "app_store", is_sandbox: true }],
+          booklod_slots_50: [{ id: "rc_s", store_transaction_id: "3000000001", purchase_date: future, store: "app_store", is_sandbox: true }],
         },
       },
     };

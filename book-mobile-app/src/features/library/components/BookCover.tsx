@@ -1,7 +1,7 @@
 import { View } from "react-native";
 import { Image } from "expo-image";
 import { Book, BookMarked, Tablet } from "lucide-react-native";
-import type { BookFormat, BookRecord } from "@/types/bookload";
+import type { BookFormat, BookRecord } from "@/types/booklod";
 import { statusColor } from "@/utils/book-meta";
 
 /** Format icon (Physical / E-book / Kindle) as a static component. */

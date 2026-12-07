@@ -12,7 +12,7 @@ import { formatPrice, usePlans, useProfile } from "@/features/profile/hooks/useP
 import { manageSubscriptions, purchasesAvailable, PURCHASES_UNAVAILABLE_MESSAGE, type PurchaseItem } from "@/lib/purchases";
 import { useToast } from "@/providers/ToastProvider";
 import { C, radius } from "@/theme";
-import type { BookloadProfile } from "@/types/bookload";
+import type { BooklodProfile } from "@/types/booklod";
 import { useStoreCatalog, usePurchase, useRestorePurchases } from "../hooks/useBilling";
 import { isPremiumActive, planTimingLine } from "../plan";
 import { ReadOnlyNotice } from "../components/UpgradePrompt";
@@ -34,7 +34,7 @@ export function PaywallScreen() {
   const { data: profile, isLoading, error, refetch } = useProfile();
   return (
     <Screen>
-      <BackHeader title="Bookload Premium" />
+      <BackHeader title="Booklod Premium" />
       {isLoading ? (
         <LoadingView />
       ) : !profile ? (
@@ -46,7 +46,7 @@ export function PaywallScreen() {
   );
 }
 
-function PaywallContent({ profile }: { profile: BookloadProfile }) {
+function PaywallContent({ profile }: { profile: BooklodProfile }) {
   const toast = useToast();
   const { data: library } = useLibrary();
   const { data: plans } = usePlans();
@@ -107,7 +107,7 @@ function PaywallContent({ profile }: { profile: BookloadProfile }) {
       {profile.readOnly ? <ReadOnlyNotice profile={profile} /> : null}
 
       {!purchasesAvailable ? (
-        <Banner tone="info" message={`${PURCHASES_UNAVAILABLE_MESSAGE} Install Bookload from the App Store or Google Play to subscribe.`} />
+        <Banner tone="info" message={`${PURCHASES_UNAVAILABLE_MESSAGE} Install Booklod from the App Store or Google Play to subscribe.`} />
       ) : catalog.error ? (
         <Banner message={errorMessage(catalog.error, "Couldn't load prices from the store.")} onRetry={() => void catalog.refetch()} />
       ) : null}
@@ -117,7 +117,7 @@ function PaywallContent({ profile }: { profile: BookloadProfile }) {
         <View style={styles.premiumHeader}>
           <Sparkles size={16} color={C.orange} />
           <AppText weight="bold" size={18}>
-            Bookload Premium
+            Booklod Premium
           </AppText>
         </View>
         <AppText weight="semibold" size={16} style={{ marginTop: 4 }}>
@@ -141,14 +141,14 @@ function PaywallContent({ profile }: { profile: BookloadProfile }) {
             <AppText size={12} color={C.green} weight="medium">
               {profile.planStatus === "canceled"
                 ? `Premium is active but won't renew. Turn auto-renew back on in Manage Subscription.`
-                : "You're on Bookload Premium."}
+                : "You're on Booklod Premium."}
             </AppText>
           ) : !purchasesAvailable ? null : catalog.isLoading ? (
             <ActivityIndicator color={C.green} style={{ paddingVertical: 12 }} />
           ) : pkg ? (
             <Button
               label={profile.plan === "premium" ? `Renew for ${price}/year` : `Subscribe for ${price}/year`}
-              onPress={() => runPurchase({ kind: "premium", pkg }, "Welcome to Bookload Premium!")}
+              onPress={() => runPurchase({ kind: "premium", pkg }, "Welcome to Booklod Premium!")}
               loading={purchase.isPending && purchase.variables?.kind === "premium"}
               disabled={busy}
             />

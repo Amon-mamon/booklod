@@ -17,7 +17,7 @@ const FALLBACK = {
     bookLimit: 5,
     features: [
       "Up to 5 saved books",
-      "Saved to your Bookload account (cloud)",
+      "Saved to your Booklod account (cloud)",
       "Save book-cover images",
       "Track reading progress",
       "Add personal notes and ratings",
@@ -145,7 +145,7 @@ export function PricingPage() {
           Pricing Details
         </h1>
         <p className="mx-auto mt-4 max-w-lg text-base leading-relaxed" style={{ color: C.navy }}>
-          Start free for three months. When you need more room, get Bookload Premium in the Bookload app.
+          Start free for three months. When you need more room, get Booklod Premium in the Booklod app.
         </p>
         {loading && (
           <p role="status" className="mt-4 inline-flex items-center gap-2 text-xs" style={{ color: C.muted }}>
@@ -177,13 +177,13 @@ export function PricingPage() {
           </PricingCard>
           <PricingCard
             highlight
-            name={premium?.name || "Bookload Premium"}
+            name={premium?.name || "Booklod Premium"}
             price={`${premiumPrice}/year`}
             priceNote="| Annual subscription"
             features={premium?.features.length ? premium.features : [...FALLBACK.premium.features]}
           >
             <p className="text-sm font-semibold mb-2" style={{ color: "white" }}>
-              {hasStores ? "Get the Bookload app" : "Upgrade in the Bookload app"}
+              {hasStores ? "Get the Booklod app" : "Upgrade in the Booklod app"}
             </p>
             <StoreLinks dark />
           </PricingCard>
@@ -242,9 +242,9 @@ export function PricingPage() {
 
       {hasStores && (
         <section className="px-4 sm:px-6 pb-12 text-center">
-          <h2 className="text-xl font-bold" style={{ color: C.navy }}>Get the Bookload app</h2>
+          <h2 className="text-xl font-bold" style={{ color: C.navy }}>Get the Booklod app</h2>
           <p className="text-sm mt-2" style={{ color: C.muted }}>
-            Bookload Premium and expansions are purchased in the app through the App Store or Google Play.
+            Booklod Premium and expansions are purchased in the app through the App Store or Google Play.
           </p>
           <StoreLinks className="justify-center mt-4" />
         </section>

@@ -3,15 +3,15 @@ import { C } from "../../../app/components/theme";
 import { Pill } from "../../../app/components/ui/Pill";
 import { ReadOnlyBanner, StoreLinks } from "../../shared/components/PlanNotices";
 import { accessLine, extraSlotsNote } from "../../shared/plan";
-import type { BookloadProfile } from "../../shared/types";
+import type { BooklodProfile } from "../../shared/types";
 
 /**
  * Plan, limit usage and renewal/expiry. Purchases happen only in the mobile
  * app (App Store / Google Play), so the web has no buy buttons.
  */
-export function PlanCard({ profile, bookCount }: { profile: BookloadProfile; bookCount: number }) {
+export function PlanCard({ profile, bookCount }: { profile: BooklodProfile; bookCount: number }) {
   const isPremium = profile.plan === "premium";
-  const name = profile.planName || (isPremium ? "Bookload Premium" : "Free");
+  const name = profile.planName || (isPremium ? "Booklod Premium" : "Free");
   const status = profile.readOnly
     ? { label: "Read-only", color: C.orangeT, text: C.navy }
     : profile.planStatus === "canceled"
@@ -48,18 +48,18 @@ export function PlanCard({ profile, bookCount }: { profile: BookloadProfile; boo
             <p className="text-xs leading-relaxed" style={{ color: C.navy }}>
               {managedByStore
                 ? "Manage your subscription in the App Store or Google Play."
-                : "Your Premium access is managed by Bookload."}
+                : "Your Premium access is managed by Booklod."}
             </p>
             <p className="text-xs leading-relaxed mt-1" style={{ color: C.muted }}>
-              Need more room? Add +15 or +50 permanent slots in the Bookload app.
+              Need more room? Add +15 or +50 permanent slots in the Booklod app.
             </p>
           </>
         ) : (
           <>
-            <p className="text-sm font-semibold" style={{ color: C.navy }}>Upgrade in the Bookload app</p>
+            <p className="text-sm font-semibold" style={{ color: C.navy }}>Upgrade in the Booklod app</p>
             <p className="text-xs leading-relaxed mt-1" style={{ color: C.muted }}>
-              Bookload Premium: up to 100 books, cloud backup and sync across devices. Purchases are made in the
-              Bookload app through the App Store or Google Play.
+              Booklod Premium: up to 100 books, cloud backup and sync across devices. Purchases are made in the
+              Booklod app through the App Store or Google Play.
             </p>
           </>
         )}

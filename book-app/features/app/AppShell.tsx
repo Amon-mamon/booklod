@@ -21,12 +21,12 @@ import { useAuth } from "../auth/useAuth";
 import { planLimitCode } from "../shared/api-client";
 import { atBookLimit } from "../shared/plan";
 import { UpgradePromptModal, type UpgradePrompt } from "../shared/components/PlanNotices";
-import { getErrorMessage, type BookloadProfile, type BookRecord, type ToastMessage } from "../shared/types";
+import { getErrorMessage, type BooklodProfile, type BookRecord, type ToastMessage } from "../shared/types";
 
 interface AppData {
   userId: string;
   books: BookRecord[];
-  profile: BookloadProfile;
+  profile: BooklodProfile;
   isAdmin: boolean;
   settings: AppSettings | null;
   showToast: (message: string, type?: ToastMessage["type"]) => void;
@@ -39,7 +39,7 @@ interface AppData {
   showUpgradePrompt: (prompt: UpgradePrompt) => void;
   updateProfile: (patch: ProfilePatch) => Promise<void>;
   /** Replaces the profile with one the API returned (e.g. after sharing changes). */
-  setServerProfile: (profile: BookloadProfile) => void;
+  setServerProfile: (profile: BooklodProfile) => void;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
 }
@@ -58,9 +58,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { user, authReady, authError, setAuthError, signOut } = useAuth();
   const [books, setBooks] = useState<BookRecord[]>([]);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
-  const [profile, setProfile] = useState<BookloadProfile | null>(null);
+  const [profile, setProfile] = useState<BooklodProfile | null>(null);
   // Latest profile for callbacks, so quick successive edits don't build on stale state.
-  const profileRef = useRef<BookloadProfile | null>(null);
+  const profileRef = useRef<BooklodProfile | null>(null);
   useEffect(() => {
     profileRef.current = profile;
   }, [profile]);
@@ -109,7 +109,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       }
     })().catch((error: unknown) => {
       if (active) {
-        setAuthError(getErrorMessage(error, "Unable to load your Bookload data."));
+        setAuthError(getErrorMessage(error, "Unable to load your Booklod data."));
         setBooks([]);
         setProfile(null);
         setLoadedUserId(user.id);
@@ -140,14 +140,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [signOut, resetData, showToast]);
 
   const handleDeleteAccount = useCallback(async () => {
-    if (!user) throw new Error("You must be signed in to delete your Bookload account.");
+    if (!user) throw new Error("You must be signed in to delete your Booklod account.");
     await deleteAccount();
     leaving.current = true;
     await signOut();
     resetData();
   }, [user, signOut, resetData]);
 
-  const setServerProfile = useCallback((next: BookloadProfile) => {
+  const setServerProfile = useCallback((next: BooklodProfile) => {
     profileRef.current = next;
     setProfile(next);
   }, []);
@@ -241,7 +241,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div style={{ background: C.cream, fontFamily: "'Poppins', sans-serif" }} className="w-full min-h-full px-4 py-24">
         <div className="max-w-sm mx-auto text-center">
           <p role="alert" className="text-sm rounded-lg px-3 py-2" style={{ background: "#FDECEC", color: "#B23A3A" }}>
-            {authError || "Unable to load your Bookload data."}
+            {authError || "Unable to load your Booklod data."}
           </p>
           <div className="mt-5 flex justify-center gap-3">
             <button onClick={() => window.location.reload()} className="rounded-full px-5 py-2 text-sm font-semibold text-white" style={{ background: C.orange }}>
@@ -292,7 +292,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <LogoMark size={30} />
             <h1 className="text-lg font-bold leading-none" style={{ color: C.navy }}>
               Book<span style={{ color: C.green }}>l</span>
-              <span style={{ color: C.orange }}>oad</span>
+              <span style={{ color: C.orange }}>od</span>
             </h1>
           </button>
         </div>

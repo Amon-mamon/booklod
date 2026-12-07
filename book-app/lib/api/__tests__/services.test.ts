@@ -118,7 +118,7 @@ describe("plan enforcement", () => {
     expect(
       toPlan({
         id: "premium",
-        name: "Bookload Premium",
+        name: "Booklod Premium",
         bookLimit: 115,
         baseLimit: 100,
         extraSlots: 15,
@@ -130,7 +130,7 @@ describe("plan enforcement", () => {
       }),
     ).toEqual({
       plan: "premium",
-      planName: "Bookload Premium",
+      planName: "Booklod Premium",
       canShare: true,
       bookLimit: 115,
       baseLimit: 100,
@@ -153,8 +153,8 @@ describe("plan enforcement", () => {
 
 describe("RevenueCat mapping", () => {
   const products: BillingProducts = {
-    premiumProductId: "bookload_premium_yearly",
-    slotProductIds: ["bookload_slots_15", "bookload_slots_50"],
+    premiumProductId: "booklod_premium_yearly",
+    slotProductIds: ["booklod_slots_15", "booklod_slots_50"],
   };
   const now = new Date("2026-12-05T00:00:00Z");
   const future = "2027-12-01T00:00:00Z";
@@ -163,8 +163,8 @@ describe("RevenueCat mapping", () => {
 
   it("maps an active, renewing subscription (iOS key)", () => {
     const result = map({
-      entitlements: { premium: { expires_date: future, product_identifier: "bookload_premium_yearly" } },
-      subscriptions: { bookload_premium_yearly: { expires_date: future, store: "app_store", is_sandbox: false } },
+      entitlements: { premium: { expires_date: future, product_identifier: "booklod_premium_yearly" } },
+      subscriptions: { booklod_premium_yearly: { expires_date: future, store: "app_store", is_sandbox: false } },
     });
     expect(result.subscription).toEqual({
       expiresAt: "2027-12-01T00:00:00.000Z",
@@ -177,10 +177,10 @@ describe("RevenueCat mapping", () => {
 
   it("matches Android productId:basePlanId keys and keeps sandbox purchases", () => {
     const result = map({
-      entitlements: { premium: { expires_date: future, product_identifier: "bookload_premium_yearly:yearly" } },
-      subscriptions: { "bookload_premium_yearly:yearly": { expires_date: future, store: "play_store", is_sandbox: true } },
+      entitlements: { premium: { expires_date: future, product_identifier: "booklod_premium_yearly:yearly" } },
+      subscriptions: { "booklod_premium_yearly:yearly": { expires_date: future, store: "play_store", is_sandbox: true } },
       non_subscriptions: {
-        "bookload_slots_50:pack": [{ id: "rc_2", store_transaction_id: "GPA.3300-1111", purchase_date: past, store: "play_store", is_sandbox: true }],
+        "booklod_slots_50:pack": [{ id: "rc_2", store_transaction_id: "GPA.3300-1111", purchase_date: past, store: "play_store", is_sandbox: true }],
       },
     });
     // Sandbox is carried through (subscriptions still grant Premium; packs are filtered in billing.ts).
@@ -188,21 +188,21 @@ describe("RevenueCat mapping", () => {
     expect(result.purchases).toEqual([
       {
         transactionId: "GPA.3300-1111",
-        productId: "bookload_slots_50",
+        productId: "booklod_slots_50",
         store: "play_store",
         purchasedAt: "2026-11-01T00:00:00.000Z",
         refundedAt: null,
         isSandbox: true,
       },
     ]);
-    expect(baseProductId("bookload_premium_yearly:yearly")).toBe("bookload_premium_yearly");
+    expect(baseProductId("booklod_premium_yearly:yearly")).toBe("booklod_premium_yearly");
   });
 
   it("bases expiry on the entitlement, using the subscription only for renewal info", () => {
     const later = "2028-01-01T00:00:00Z";
     const result = map({
-      entitlements: { premium: { expires_date: later, product_identifier: "bookload_premium_yearly" } },
-      subscriptions: { bookload_premium_yearly: { expires_date: future, store: "app_store" } },
+      entitlements: { premium: { expires_date: later, product_identifier: "booklod_premium_yearly" } },
+      subscriptions: { booklod_premium_yearly: { expires_date: future, store: "app_store" } },
     });
     expect(result.subscription?.expiresAt).toBe("2028-01-01T00:00:00.000Z");
   });
@@ -210,7 +210,7 @@ describe("RevenueCat mapping", () => {
   it("maps canceled-but-not-expired as still active until expiry, without renewal", () => {
     const result = map({
       entitlements: { premium: { expires_date: future } },
-      subscriptions: { bookload_premium_yearly: { expires_date: future, store: "app_store", unsubscribe_detected_at: past } },
+      subscriptions: { booklod_premium_yearly: { expires_date: future, store: "app_store", unsubscribe_detected_at: past } },
     });
     expect(result.subscription).toEqual({
       expiresAt: "2027-12-01T00:00:00.000Z",
@@ -224,7 +224,7 @@ describe("RevenueCat mapping", () => {
   it("maps an expired subscription with its past end date (kept as history)", () => {
     const result = map({
       entitlements: { premium: { expires_date: past } },
-      subscriptions: { bookload_premium_yearly: { expires_date: past, store: "play_store" } },
+      subscriptions: { booklod_premium_yearly: { expires_date: past, store: "play_store" } },
     });
     expect(result.subscription).toEqual({
       expiresAt: "2026-11-01T00:00:00.000Z",
@@ -239,7 +239,7 @@ describe("RevenueCat mapping", () => {
     const refundedAt = "2026-12-01T00:00:00Z";
     const result = map({
       entitlements: { premium: { expires_date: future } },
-      subscriptions: { bookload_premium_yearly: { expires_date: future, refunded_at: refundedAt, store: "app_store" } },
+      subscriptions: { booklod_premium_yearly: { expires_date: future, refunded_at: refundedAt, store: "app_store" } },
     });
     expect(result.subscription).toMatchObject({ expiresAt: "2026-12-01T00:00:00.000Z", willRenew: false });
   });
@@ -252,7 +252,7 @@ describe("RevenueCat mapping", () => {
   it("maps slot packs (including a refunded one) and ignores unknown products and bad ids", () => {
     const result = map({
       non_subscriptions: {
-        bookload_slots_15: [
+        booklod_slots_15: [
           { id: "rc_1", store_transaction_id: "2000000001", purchase_date: past, store: "app_store" },
           { id: "rc_1b", store_transaction_id: "2000000001", purchase_date: past, store: "app_store" },
           { id: "rc_3", store_transaction_id: "2000000003", purchase_date: past, store: "app_store", refunded_at: "2026-11-02T00:00:00Z" },
@@ -260,13 +260,13 @@ describe("RevenueCat mapping", () => {
           { id: "has spaces", purchase_date: past },
           "not an object",
         ],
-        bookload_coins_999: [{ id: "rc_x", store_transaction_id: "9", purchase_date: past }],
+        booklod_coins_999: [{ id: "rc_x", store_transaction_id: "9", purchase_date: past }],
       },
     });
     expect(result.purchases.map((p) => [p.transactionId, p.productId, p.store, p.refundedAt])).toEqual([
-      ["2000000001", "bookload_slots_15", "app_store", null],
-      ["2000000003", "bookload_slots_15", "app_store", "2026-11-02T00:00:00.000Z"],
-      ["rc_4", "bookload_slots_15", null, null],
+      ["2000000001", "booklod_slots_15", "app_store", null],
+      ["2000000003", "booklod_slots_15", "app_store", "2026-11-02T00:00:00.000Z"],
+      ["rc_4", "booklod_slots_15", null, null],
     ]);
     // The slot count is never taken from RevenueCat.
     expect(result.purchases[0]).not.toHaveProperty("slots");
@@ -286,7 +286,7 @@ describe("RevenueCat mapping", () => {
   it("ignores garbage dates instead of trusting them", () => {
     const result = map({
       entitlements: { premium: { expires_date: "not a date" } },
-      subscriptions: { bookload_premium_yearly: { expires_date: 12345, store: "app_store" } },
+      subscriptions: { booklod_premium_yearly: { expires_date: 12345, store: "app_store" } },
     });
     expect(result.subscription).toBeNull();
   });
@@ -296,8 +296,8 @@ describe("sandbox slot packs", () => {
   const tester = "0f8fad5b-d9cb-469f-a165-70867728950e";
   const other = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
   const packs = [
-    { transactionId: "1", productId: "bookload_slots_50", store: "app_store" as const, purchasedAt: null, refundedAt: null, isSandbox: true },
-    { transactionId: "2", productId: "bookload_slots_15", store: "app_store" as const, purchasedAt: null, refundedAt: null, isSandbox: false },
+    { transactionId: "1", productId: "booklod_slots_50", store: "app_store" as const, purchasedAt: null, refundedAt: null, isSandbox: true },
+    { transactionId: "2", productId: "booklod_slots_15", store: "app_store" as const, purchasedAt: null, refundedAt: null, isSandbox: false },
   ];
 
   afterEach(() => {

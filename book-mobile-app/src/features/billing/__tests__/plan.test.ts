@@ -1,6 +1,6 @@
 import { ApiRequestError } from "@/api/client";
 import { isPurchaseCancelled } from "@/lib/purchases";
-import type { BookloadProfile } from "@/types/bookload";
+import type { BooklodProfile } from "@/types/booklod";
 import { daysUntil, isPremiumActive, planTimingLine, upgradeReason } from "../plan";
 
 // babel-jest hoists this above the imports.
@@ -8,7 +8,7 @@ jest.mock("@/lib/supabase", () => ({ supabase: { auth: { getSession: jest.fn() }
 
 const NOW = Date.parse("2026-12-05T00:00:00Z");
 
-function profile(overrides: Partial<BookloadProfile>): BookloadProfile {
+function profile(overrides: Partial<BooklodProfile>): BooklodProfile {
   return {
     name: "",
     email: "",
@@ -54,7 +54,7 @@ describe("plan helpers", () => {
   });
 
   it("describes renewal and cancellation", () => {
-    const premium = profile({ plan: "premium", planName: "Bookload Premium", willRenew: true, accessEndsAt: "2027-12-05T00:00:00Z" });
+    const premium = profile({ plan: "premium", planName: "Booklod Premium", willRenew: true, accessEndsAt: "2027-12-05T00:00:00Z" });
     expect(isPremiumActive(premium)).toBe(true);
     expect(planTimingLine(premium, NOW)).toMatch(/^Renews on /);
     expect(planTimingLine({ ...premium, planStatus: "canceled", willRenew: false }, NOW)).toMatch(/^Won't renew/);

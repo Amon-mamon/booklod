@@ -20,7 +20,7 @@ export function LogoMark({ size = 34 }: { size?: number }) {
 
 export function Wordmark({ size = 18 }: { size?: number }) {
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }} accessibilityRole="header" accessibilityLabel="Bookload">
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }} accessibilityRole="header" accessibilityLabel="Booklod">
       <LogoMark size={30} />
       <AppText weight="bold" size={size}>
         Book<AppText weight="bold" size={size} color={C.green}>l</AppText>

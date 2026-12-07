@@ -1,8 +1,8 @@
-# Bookload docs
+# Booklod docs
 
 Source: `to-do.md`, "Pricing, Terms & Conditions, and Privacy Policy", draft for review, Philippines, 27 November 2026.
 
-> **Working draft.** This is a practical starting draft, not legal advice or a certification of App Store / Google Play compliance. Bookload's actual data practices, service providers, account-deletion process, and operator details must be confirmed before publication. Replace all bracketed placeholders and have the final wording reviewed.
+> **Working draft.** This is a practical starting draft, not legal advice or a certification of App Store / Google Play compliance. Booklod's actual data practices, service providers, account-deletion process, and operator details must be confirmed before publication. Replace all bracketed placeholders and have the final wording reviewed.
 
 | Part | Doc | Status |
 |---|---|---|

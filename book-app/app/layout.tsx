@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Bookload — Your personal library",
-  description: "Track your books, reading, and personal library with Bookload.",
+  title: "Booklod — Your personal library",
+  description: "Track your books, reading, and personal library with Booklod.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

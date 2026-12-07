@@ -9,7 +9,7 @@ jest.mock("expo-constants", () => ({
 }));
 
 let mocked: jest.Mocked<typeof PurchasesType>;
-const pkg = { identifier: "$rc_annual", product: { identifier: "bookload_premium_yearly" } } as never;
+const pkg = { identifier: "$rc_annual", product: { identifier: "booklod_premium_yearly" } } as never;
 
 type PurchasesModule = typeof import("../purchases");
 function loadModule(): PurchasesModule {

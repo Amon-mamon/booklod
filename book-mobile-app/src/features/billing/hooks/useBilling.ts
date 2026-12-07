@@ -5,7 +5,7 @@ import { billingApi } from "@/api/endpoints";
 import { queryKeys } from "@/features/library/hooks/useLibrary";
 import { buy, loadStoreCatalog, purchasesAvailable, restore, type PurchaseItem } from "@/lib/purchases";
 import { useAuth } from "@/providers/AuthProvider";
-import type { BookloadProfile } from "@/types/bookload";
+import type { BooklodProfile } from "@/types/booklod";
 
 export const billingKeys = {
   catalog: ["billing", "catalog"] as const,
@@ -25,7 +25,7 @@ export function useStoreCatalog() {
 /** Writes the server's profile into the cache and refetches anything the plan affects. */
 function useApplyProfile() {
   const queryClient = useQueryClient();
-  return (profile: BookloadProfile) => {
+  return (profile: BooklodProfile) => {
     queryClient.setQueryData(queryKeys.profile, profile);
     void queryClient.invalidateQueries({ queryKey: queryKeys.library });
     void queryClient.invalidateQueries({ queryKey: ["digest"] });
@@ -52,7 +52,7 @@ export function usePurchase() {
   const apply = useApplyProfile();
   const userId = useAuth().session?.user.id ?? null;
   return useMutation({
-    mutationFn: async (item: PurchaseItem): Promise<BookloadProfile | null> => {
+    mutationFn: async (item: PurchaseItem): Promise<BooklodProfile | null> => {
       // Purchases are credited to this Supabase user; buy() refuses if RevenueCat disagrees.
       const completed = await buy(item, userId);
       if (!completed) return null;

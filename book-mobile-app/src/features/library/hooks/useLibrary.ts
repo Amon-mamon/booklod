@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { libraryApi } from "@/api/endpoints";
-import type { BookInput, BookRecord, LibrarySnapshot } from "@/types/bookload";
+import type { BookInput, BookRecord, LibrarySnapshot } from "@/types/booklod";
 
 export const queryKeys = {
   library: ["library"] as const,

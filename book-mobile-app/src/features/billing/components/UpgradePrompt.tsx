@@ -5,19 +5,19 @@ import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { C, radius } from "@/theme";
-import type { BookloadProfile } from "@/types/bookload";
+import type { BooklodProfile } from "@/types/booklod";
 import { readOnlyMessage, type UpgradeReason } from "../plan";
 
 export const openPaywall = () => router.push("/premium");
 
 /** Inline notice for Read-Only Mode with a "Get Premium" button. */
-export function ReadOnlyNotice({ profile, compact }: { profile: Pick<BookloadProfile, "retentionEndsAt">; compact?: boolean }) {
+export function ReadOnlyNotice({ profile, compact }: { profile: Pick<BooklodProfile, "retentionEndsAt">; compact?: boolean }) {
   return (
     <View accessibilityRole="alert" style={styles.notice}>
       <View style={{ flexDirection: "row", gap: 8 }}>
         <Lock size={15} color={C.orange} style={{ marginTop: 2 }} />
         <AppText size={12} style={{ flex: 1, lineHeight: 18 }}>
-          {compact ? "Your library is read-only. Get Bookload Premium to add or edit books again." : readOnlyMessage(profile)}
+          {compact ? "Your library is read-only. Get Booklod Premium to add or edit books again." : readOnlyMessage(profile)}
         </AppText>
       </View>
       <Button label="Get Premium" small pill onPress={openPaywall} style={styles.cta} />
@@ -31,7 +31,7 @@ export function LimitNotice({ bookLimit, premium }: { bookLimit: number; premium
     <View accessibilityRole="alert" style={styles.notice}>
       <AppText size={12} style={{ lineHeight: 18 }}>
         {`You've reached your plan's limit of ${bookLimit} books.`}{" "}
-        {premium ? "Add permanent book slots to keep adding." : "Get Bookload Premium for up to 100 books."}
+        {premium ? "Add permanent book slots to keep adding." : "Get Booklod Premium for up to 100 books."}
       </AppText>
       <Button label={premium ? "Get more slots" : "Get Premium"} small pill onPress={openPaywall} style={styles.cta} />
     </View>

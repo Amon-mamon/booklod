@@ -25,7 +25,7 @@ export interface MappedSubscription {
 
 export interface MappedPurchase {
   transactionId: string;
-  /** Store product id, e.g. bookload_slots_15. The slot count comes from plans.slots in the database. */
+  /** Store product id, e.g. booklod_slots_15. The slot count comes from plans.slots in the database. */
   productId: string;
   store: Store | null;
   purchasedAt: string | null;
@@ -136,7 +136,7 @@ function toStore(value: unknown): Store | null {
 
 /**
  * Google Play subscriptions are keyed "productId:basePlanId" in RevenueCat
- * (e.g. bookload_premium_yearly:yearly); iOS uses the plain product id. Both
+ * (e.g. booklod_premium_yearly:yearly); iOS uses the plain product id. Both
  * are compared on the part before the first ":".
  */
 export function baseProductId(key: string): string {

@@ -16,12 +16,12 @@ import Purchases, {
 } from "react-native-purchases";
 import { env } from "@/config/env";
 
-export const PREMIUM_PRODUCT_ID = "bookload_premium_yearly";
+export const PREMIUM_PRODUCT_ID = "booklod_premium_yearly";
 export const PREMIUM_OFFERING_ID = "default";
 /** Consumable slot packs and the slots each one adds. */
 export const SLOT_PACKS = [
-  { productId: "bookload_slots_15", slots: 15 },
-  { productId: "bookload_slots_50", slots: 50 },
+  { productId: "booklod_slots_15", slots: 15 },
+  { productId: "booklod_slots_50", slots: 50 },
 ] as const;
 
 const apiKey = Platform.OS === "ios" ? env.revenueCatIosKey : Platform.OS === "android" ? env.revenueCatAndroidKey : "";
@@ -182,7 +182,7 @@ export async function manageSubscriptions(): Promise<void> {
   }
   const url =
     Platform.OS === "android"
-      ? `https://play.google.com/store/account/subscriptions?sku=${PREMIUM_PRODUCT_ID}&package=${Constants.expoConfig?.android?.package ?? "com.bookload.app"}`
+      ? `https://play.google.com/store/account/subscriptions?sku=${PREMIUM_PRODUCT_ID}&package=${Constants.expoConfig?.android?.package ?? "com.booklod.app"}`
       : "https://apps.apple.com/account/subscriptions";
   await Linking.openURL(url);
 }

@@ -35,7 +35,7 @@ export function SiteHeader({ signedIn = false }: { signedIn?: boolean }) {
           <LogoMark size={28} />
           <span className="text-base font-bold" style={{ color: C.navy }}>
             Book<span style={{ color: C.green }}>l</span>
-            <span style={{ color: C.orange }}>oad</span>
+            <span style={{ color: C.orange }}>od</span>
           </span>
         </button>
 
@@ -126,7 +126,7 @@ export function SiteFooter() {
     <footer className="px-4 sm:px-6 py-8 text-center border-t" style={{ borderColor: C.tan }}>
       <p className="text-sm font-medium" style={{ color: C.navy }}>
         Book<span style={{ color: C.green }}>l</span>
-        <span style={{ color: C.orange }}>oad</span>
+        <span style={{ color: C.orange }}>od</span>
       </p>
       <p className="text-xs mt-1.5 max-w-xs mx-auto" style={{ color: C.muted }}>
         A personal book tracker to log what you&apos;ve read, what you own, and your reading history.

@@ -14,5 +14,5 @@ export const env = {
 
 export const configurationError =
   !env.apiUrl || !env.supabaseUrl || !env.supabaseAnonKey
-    ? "Bookload is not configured. Copy .env.example to .env.local, fill in EXPO_PUBLIC_API_URL, EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY, then restart Expo."
+    ? "Booklod is not configured. Copy .env.example to .env.local, fill in EXPO_PUBLIC_API_URL, EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY, then restart Expo."
     : "";

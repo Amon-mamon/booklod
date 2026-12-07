@@ -28,14 +28,14 @@ export function DeleteDataSheet({ visible, onClose, onConfirm }: SheetProps & { 
   return (
     <Sheet visible={visible} onClose={close} dismissable={!busy}>
       <AppText weight="semibold" size={16} style={{ marginBottom: 8 }}>
-        Delete your Bookload data?
+        Delete your Booklod data?
       </AppText>
       <AppText color={C.muted} style={{ lineHeight: 21, marginBottom: 12 }}>
         This permanently removes your library, reading history, and profile. Your Google/Apple account is not affected. Type DELETE below to confirm.
       </AppText>
       <View accessibilityRole="alert" style={{ backgroundColor: C.orangeT, borderRadius: radius.sm, padding: 10, marginBottom: 12 }}>
         <AppText size={12} style={{ lineHeight: 18 }}>
-          Deleting your account does not cancel a Bookload Premium subscription. Cancel it first in your App Store or Google Play account, or you may still be charged.
+          Deleting your account does not cancel a Booklod Premium subscription. Cancel it first in your App Store or Google Play account, or you may still be charged.
         </AppText>
       </View>
       <TextField value={text} onChangeText={setText} placeholder="DELETE" autoCapitalize="characters" accessibilityLabel="Type DELETE to confirm" />
@@ -58,7 +58,7 @@ export function DeleteDataSheet({ visible, onClose, onConfirm }: SheetProps & { 
             try {
               await onConfirm();
             } catch (e) {
-              setError(errorMessage(e, "Unable to delete your Bookload data."));
+              setError(errorMessage(e, "Unable to delete your Booklod data."));
               setBusy(false);
             }
           }}

@@ -66,7 +66,7 @@ export function PreviewHeader() {
         <LogoMark size={20} />
         <span className="text-sm font-bold" style={{ color: C.navy }}>
           Book<span style={{ color: C.green }}>l</span>
-          <span style={{ color: C.orange }}>oad</span>
+          <span style={{ color: C.orange }}>od</span>
         </span>
       </div>
       <span
