@@ -3,7 +3,7 @@ import { SignedOutOnly } from "../../features/app/SignedOutOnly";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <SignedOutOnly>
+    <SignedOutOnly eager>
       <PublicLayout>{children}</PublicLayout>
     </SignedOutOnly>
   );

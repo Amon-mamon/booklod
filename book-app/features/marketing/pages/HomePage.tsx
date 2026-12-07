@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { C } from "../../../app/components/theme";
 import { consumePendingScrollTarget, goToSection } from "../../shared/shared";
-import { HERO_IMAGE } from "../hero-image";
 import { LibraryPreview, DigestPreview, BENEFITS } from "../components/Previews";
 
 
@@ -72,7 +71,10 @@ export function HomePage() {
 
           <div className="min-w-0 flex justify-center sm:justify-end" style={{ flex: "0 1 56%" }}>
             <img
-              src={HERO_IMAGE}
+              src="/booklod-hero.webp"
+              width={1100}
+              height={719}
+              fetchPriority="high"
               alt="The Booklod app on a phone showing My Library and the 2026 Reading Digest, next to a stack of books, an open book, and a cup of coffee"
               className="h-auto"
               style={{ width: "100%", maxWidth: 480 }}
