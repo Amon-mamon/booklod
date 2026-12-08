@@ -42,6 +42,8 @@ function RootNavigator() {
         <Stack.Screen name="books/[id]/edit" />
         <Stack.Screen name="shared-shelf" options={{ presentation: "modal" }} />
         <Stack.Screen name="premium" />
+        {/* No back swipe: it would close the recap while swiping to the previous slide. */}
+        <Stack.Screen name="recap" options={{ animation: "slide_from_bottom", gestureEnabled: false }} />
         {/* Admin screens: the API enforces admin access on every request. */}
         <Stack.Screen name="admin/index" />
         <Stack.Screen name="admin/users/[id]" />

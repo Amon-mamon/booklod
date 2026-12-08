@@ -14,12 +14,13 @@ import type {
   LibrarySnapshot,
   ProfilePatch,
   ReadingDigest,
+  Recap,
   ReportFilter,
   ReportInput,
   ReportStatus,
   SharedShelf,
 } from "@/types/booklod";
-import { apiRequest } from "./client";
+import { apiDownload, apiRequest } from "./client";
 
 // One function per API endpoint. See book-app/app/api/v1 for the server side.
 
@@ -41,6 +42,15 @@ export const libraryApi = {
 
 export const digestApi = {
   get: (year?: number) => apiRequest<ReadingDigest>("GET", "/digest", { query: { year } }),
+};
+
+/** The user's time zone, so the recap ends on their today and not the server's. */
+const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+
+export const recapApi = {
+  get: () => apiRequest<Recap>("GET", "/recap", { query: { tz: timeZone() } }),
+  /** One finished 1080x1920 PNG. Takes the server a few seconds. */
+  slide: (index: number, signal: AbortSignal) => apiDownload(`/recap/slides/${index}`, { query: { tz: timeZone() }, signal }),
 };
 
 export const shareApi = {

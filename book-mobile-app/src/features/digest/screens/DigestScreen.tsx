@@ -7,6 +7,7 @@ import { errorMessage } from "@/api/client";
 import { AppHeader, Screen } from "@/components/layout/Screen";
 import { AppText } from "@/components/ui/AppText";
 import { Banner, Card, EmptyState, LoadingView } from "@/components/ui/primitives";
+import { RecapCard } from "@/features/recap/components/RecapCard";
 import { queryKeys } from "@/features/library/hooks/useLibrary";
 import { C, radius } from "@/theme";
 import { fmtDate } from "@/utils/dates";
@@ -36,6 +37,8 @@ export function DigestScreen() {
           <AppText color={C.muted} style={{ marginBottom: 20 }}>
             Your year in books, at a glance.
           </AppText>
+
+          <RecapCard />
 
           {error || !data ? (
             <Banner message={errorMessage(error, "Unable to load your digest.")} onRetry={refetch} />
