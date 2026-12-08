@@ -56,6 +56,13 @@ export function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: corsHeaders() });
 }
 
+/** A private image. Never cached by proxies: it's built from one user's data. */
+export function png(body: ArrayBuffer) {
+  return new NextResponse(body, {
+    headers: { ...corsHeaders(), "Content-Type": "image/png", "Cache-Control": "private, no-store" },
+  });
+}
+
 export function noContent() {
   return new NextResponse(null, { status: 204, headers: corsHeaders() });
 }

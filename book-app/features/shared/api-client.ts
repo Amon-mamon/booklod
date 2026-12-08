@@ -26,7 +26,8 @@ export function planLimitCode(error: unknown): PlanLimitCode | null {
   return (PLAN_LIMIT_CODES as readonly string[]).includes(error.code) ? (error.code as PlanLimitCode) : null;
 }
 
-async function send<T>(path: string, init: RequestInit, token: string | null): Promise<T> {
+/** Sends the request and turns a failed response into an ApiRequestError. */
+async function request(path: string, init: RequestInit, token: string | null): Promise<Response> {
   const response = await fetch(path, {
     ...init,
     headers: {
@@ -35,23 +36,35 @@ async function send<T>(path: string, init: RequestInit, token: string | null): P
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
-  if (response.status === 204) return undefined as T;
+  if (response.ok) return response;
 
   const body = (await response.json().catch(() => null)) as { error?: { message?: unknown; code?: unknown } } | null;
-  if (!response.ok) {
-    const message = typeof body?.error?.message === "string" && body.error.message ? body.error.message : `Request failed (${response.status}).`;
-    const code = typeof body?.error?.code === "string" ? body.error.code : "unknown";
-    throw new ApiRequestError(message, response.status, code);
-  }
-  return body as T;
+  const message = typeof body?.error?.message === "string" && body.error.message ? body.error.message : `Request failed (${response.status}).`;
+  const code = typeof body?.error?.code === "string" ? body.error.code : "unknown";
+  throw new ApiRequestError(message, response.status, code);
+}
+
+async function send<T>(path: string, init: RequestInit, token: string | null): Promise<T> {
+  const response = await request(path, init, token);
+  if (response.status === 204) return undefined as T;
+  return (await response.json().catch(() => null)) as T;
+}
+
+async function accessToken(): Promise<string> {
+  const { data } = await getSupabaseClient().auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new ApiRequestError("Your session has expired. Please sign in again.", 401, "unauthorized");
+  return token;
 }
 
 /** Calls this app's /api/v1 with the signed-in user's access token. */
 export async function apiFetch<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
-  const { data } = await getSupabaseClient().auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) throw new ApiRequestError("Your session has expired. Please sign in again.", 401, "unauthorized");
-  return send<T>(path, init, token);
+  return send<T>(path, init, await accessToken());
+}
+
+/** Same as apiFetch, for endpoints that answer with a file (e.g. a recap image). */
+export async function apiFetchBlob(path: string, init: RequestInit = {}): Promise<Blob> {
+  return (await request(path, init, await accessToken())).blob();
 }
 
 /** Calls a public /api/v1 endpoint (plans, settings) without a session. */

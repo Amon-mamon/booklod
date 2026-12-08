@@ -2,6 +2,7 @@
 import { BarChart2 } from "lucide-react";
 import { C } from "../../../app/components/theme";
 import { fmtDate } from "../../shared/shared";
+import { RecapCard } from "../../recap/components/RecapCard";
 import { MonthlyBarChart } from "./MonthlyBarChart";
 import type { BookRecord } from "../../shared/types";
 import type { LucideIcon } from "lucide-react";
@@ -41,6 +42,8 @@ export function Digest({ books }: { books: BookRecord[] }) {
       <p className="text-sm mb-5" style={{ color: C.muted }}>
         Your year in books, at a glance.
       </p>
+
+      <RecapCard />
 
       <div className="grid grid-cols-2 gap-3 mb-6">
         <StatCard number={finishedThisYear.length} label="Finished" color={C.orange} tint={C.orangeT} />

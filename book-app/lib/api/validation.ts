@@ -78,7 +78,7 @@ function optionalNumberOrEmpty(input: Record<string, unknown>, key: string): num
 const STATIC_IMAGE_HOSTS = ["covers.openlibrary.org"];
 const IMAGE_HOST_SUFFIXES = [".googleusercontent.com"];
 
-function allowedImageHost(host: string): boolean {
+export function allowedImageHost(host: string): boolean {
   const supabaseHost = (() => {
     try {
       return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || "").host;
@@ -265,6 +265,22 @@ export function parseYear(value: string | null): number {
   const year = Number(value);
   if (!Number.isInteger(year) || year < 1900 || year > 3000) bad("\"year\" must be a 4-digit year.");
   return year;
+}
+
+/** IANA time zone, so "today" is the user's day. Falls back to UTC when it's missing. */
+export function parseTimeZone(value: string | null): string {
+  if (!value) return "UTC";
+  if (value.length > 64 || !/^[A-Za-z0-9_+\-/]+$/.test(value)) bad("\"tz\" must be an IANA time zone.");
+  try {
+    return new Intl.DateTimeFormat("en-US", { timeZone: value }).resolvedOptions().timeZone;
+  } catch {
+    bad("\"tz\" must be an IANA time zone.");
+  }
+}
+
+export function parseSlideIndex(value: string): number {
+  if (!/^[1-5]$/.test(value)) throw new ApiError("not_found", "Slide not found.");
+  return Number(value);
 }
 
 export const SHARE_CODE_PATTERN = /^[A-Fa-f0-9]{32}$/;

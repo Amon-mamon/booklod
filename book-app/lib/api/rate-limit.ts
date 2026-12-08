@@ -39,6 +39,8 @@ export const RATE_LIMITS = {
    * of the webhook secret.
    */
   webhook: { name: "webhook", limit: 300, windowMs: 60_000 },
+  /** GET /recap/slides/*, per user: drawing an image is the most expensive thing the API does. */
+  recapSlide: { name: "recap-slide", limit: 40, windowMs: 60_000 },
   /** POST /reports, per user, on top of the write limit. */
   report: { name: "report", limit: 5, windowMs: 60 * 60_000 },
 } satisfies Record<string, RateLimitRule>;

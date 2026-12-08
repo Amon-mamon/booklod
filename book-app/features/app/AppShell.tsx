@@ -257,7 +257,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const tab = pathname.startsWith("/app/digest")
+  // The recap fills the whole screen and has its own close button.
+  const fullScreen = pathname === "/app/digest/recap";
+  const tab = pathname === "/app/digest"
     ? "digest"
     : pathname.startsWith("/app/notifications")
       ? "notifications"
@@ -288,15 +290,17 @@ export function AppShell({ children }: { children: ReactNode }) {
       }}
     >
       <div style={{ background: C.cream, fontFamily: "'Poppins', sans-serif" }} className="w-full min-h-full px-4 pt-5">
-        <div className="max-w-xl mx-auto flex items-center mb-5">
-          <button onClick={() => router.push("/app/library")} className="flex items-center gap-2.5">
-            <LogoMark size={30} />
-            <h1 className="text-lg font-bold leading-none" style={{ color: C.navy }}>
-              Book<span style={{ color: C.green }}>l</span>
-              <span style={{ color: C.orange }}>od</span>
-            </h1>
-          </button>
-        </div>
+        {!fullScreen && (
+          <div className="max-w-xl mx-auto flex items-center mb-5">
+            <button onClick={() => router.push("/app/library")} className="flex items-center gap-2.5">
+              <LogoMark size={30} />
+              <h1 className="text-lg font-bold leading-none" style={{ color: C.navy }}>
+                Book<span style={{ color: C.green }}>l</span>
+                <span style={{ color: C.orange }}>od</span>
+              </h1>
+            </button>
+          </div>
+        )}
 
         {settings?.announcement_enabled && settings.announcement_text && (
           <div role="status" className="max-w-xl mx-auto mb-3 text-xs rounded-lg px-3 py-2" style={{ background: C.greenT, color: C.navy }}>
