@@ -3,7 +3,7 @@
 -- This project was created without Supabase's usual default grants, so the
 -- API's service-role client got "permission denied" on every table (library
 -- saves, billing sync, admin). service_role bypasses RLS and is only used on
--- the server (SUPABASE_SERVICE_ROLE_KEY / sb_secret_ key), never in clients.
+-- the server (SUPABASE_SERVICE_ROLE_KEY_DEV / sb_secret_ key), never in clients.
 -- Re-runnable.
 -- ---------------------------------------------------------------------------
 grant usage on schema public to service_role;

@@ -125,7 +125,7 @@ beforeEach(() => {
   vi.unstubAllGlobals();
   state.rpcCalls = [];
   state.rateLimitResult = { data: 0, error: null };
-  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY_DEV;
   resetRateLimits();
 });
 
@@ -166,7 +166,7 @@ describe("API routes", () => {
   });
 
   it("uses the shared rate limit when configured, and memory if the database call fails", async () => {
-    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+    process.env.SUPABASE_SERVICE_ROLE_KEY_DEV = "service";
     const patch = () => patchMe(req("/api/v1/me", { method: "PATCH", body: JSON.stringify({ name: "Ana" }) }));
 
     state.rateLimitResult = { data: 12, error: null };
@@ -182,7 +182,7 @@ describe("API routes", () => {
   });
 
   it("supports the full book lifecycle", async () => {
-    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+    process.env.SUPABASE_SERVICE_ROLE_KEY_DEV = "service";
     const created = await addBook(req("/api/v1/library/books", { method: "POST", body: JSON.stringify({ book: { title: "Dune" } }) }));
     expect(created.status).toBe(201);
     const { book } = await created.json();
@@ -237,7 +237,7 @@ describe("API routes", () => {
   });
 
   it("blocks every library write in Read-Only Mode with read_only", async () => {
-    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+    process.env.SUPABASE_SERVICE_ROLE_KEY_DEV = "service";
     state.library = { books: [{ id: "b_1", title: "Kept" }], revision: 1 };
     state.plan = { ...EXPIRED_PLAN };
 
@@ -262,7 +262,7 @@ describe("API routes", () => {
   });
 
   it("blocks growth past the plan limit with book_limit_reached, but still allows edits and deletes", async () => {
-    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+    process.env.SUPABASE_SERVICE_ROLE_KEY_DEV = "service";
     const books = Array.from({ length: 6 }, (_, i) => ({ id: `b_${i}`, title: `T${i}` }));
     state.library = { books, revision: 1 }; // over the Free limit of 5 (e.g. after a refund)
 
@@ -320,7 +320,7 @@ describe("billing routes", () => {
   }
 
   beforeEach(() => {
-    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+    process.env.SUPABASE_SERVICE_ROLE_KEY_DEV = "service";
     process.env.REVENUECAT_SECRET_API_KEY = "sk_test";
     process.env.REVENUECAT_WEBHOOK_AUTH = WEBHOOK_SECRET;
   });
@@ -470,12 +470,12 @@ describe("billing routes", () => {
   });
 
   it("account deletion needs the service role and then deletes the RevenueCat customer best-effort", async () => {
-    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY_DEV;
     const misconfigured = await deleteMe(req("/api/v1/me", { method: "DELETE" }));
     expect(misconfigured.status).toBe(500);
     expect((await misconfigured.json()).error.code).toBe("server_misconfigured");
 
-    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+    process.env.SUPABASE_SERVICE_ROLE_KEY_DEV = "service";
     const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const fetchMock = vi.fn(async () => new Response("{}", { status: 500 }));
     vi.stubGlobal("fetch", fetchMock);

@@ -194,7 +194,7 @@ export async function updateProfile(
  */
 export async function deleteAccount(userId: string): Promise<{ authUserDeleted: true }> {
   if (!isServiceRoleConfigured()) {
-    throw new ApiError("server_misconfigured", "Account deletion needs SUPABASE_SERVICE_ROLE_KEY set on the server.");
+    throw new ApiError("server_misconfigured", "Account deletion needs SUPABASE_SERVICE_ROLE_KEY_DEV set on the server.");
   }
   const { error } = await createServiceClient().auth.admin.deleteUser(userId);
   if (error) {

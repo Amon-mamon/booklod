@@ -148,7 +148,7 @@ export async function loadSharedShelf(code: string): Promise<unknown> {
 
 /**
  * Permanently removes the account. Goes through the API so the server can
- * also delete the Supabase auth user (needs SUPABASE_SERVICE_ROLE_KEY).
+ * also delete the Supabase auth user (needs SUPABASE_SERVICE_ROLE_KEY_DEV).
  * This does not cancel an App Store / Google Play subscription.
  */
 export async function deleteAccount(): Promise<void> {
