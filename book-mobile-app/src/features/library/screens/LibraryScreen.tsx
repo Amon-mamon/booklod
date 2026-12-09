@@ -1,33 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  AccessibilityInfo,
-  Animated,
-  Easing,
-  FlatList,
-  LayoutAnimation,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
+import { AccessibilityInfo, FlatList, LayoutAnimation, Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { Library as LibraryIcon, Search, SlidersHorizontal } from "lucide-react-native";
 import { errorMessage } from "@/api/client";
 import { AppHeader, Screen } from "@/components/layout/Screen";
-import { Banner, Choice, EmptyState, LoadingView } from "@/components/ui/primitives";
+import { Banner, EmptyState, LoadingView } from "@/components/ui/primitives";
+import { AppText } from "@/components/ui/AppText";
+import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/TextField";
 import { C, radius } from "@/theme";
 import { filterBooks, FORMAT_FILTERS, OWNERSHIP_FILTERS, READING_FILTERS } from "@/utils/book-meta";
 import { BookCard } from "../components/BookCard";
+import { SelectField } from "../components/SelectField";
 import { useLibrary } from "../hooks/useLibrary";
 import { useAppSettings, useProfile } from "@/features/profile/hooks/useProfile";
 import { LimitNotice, ReadOnlyNotice } from "@/features/billing/components/UpgradePrompt";
 import { isPremiumActive } from "@/features/billing/plan";
-import { AppText } from "@/components/ui/AppText";
-
-const OPEN_MS = 700;
-const CLOSE_MS = 280;
 
 export function LibraryScreen() {
   const { data, isLoading, error, refetch, isRefetching } = useLibrary();
@@ -39,13 +27,31 @@ export function LibraryScreen() {
   const [ownershipFilter, setOwnershipFilter] = useState<string>("All");
   const filtering = formatFilter !== "All" || readingFilter !== "All" || ownershipFilter !== "All";
 
-  const { open: filtersOpen, mounted: panelMounted, progress, toggle: toggleFilters } = useFilterPanel();
-  const spin = progress.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "180deg"] });
+  const activeCount = [formatFilter, readingFilter, ownershipFilter].filter((v) => v !== "All").length;
+  const { open: filtersOpen, toggle: toggleFilters } = useFilterPanel();
+
+  const clearFilters = () => {
+    setFormatFilter("All");
+    setReadingFilter("All");
+    setOwnershipFilter("All");
+  };
+  // Ownership only exists on physical books, so picking E-book resets and locks it.
+  const changeFormat = (value: string) => {
+    setFormatFilter(value);
+    if (value === "E-book") setOwnershipFilter("All");
+  };
 
   const rows = [
-    { label: "Format", options: FORMAT_FILTERS, value: formatFilter, onChange: setFormatFilter, color: C.orange },
-    { label: "Reading status", options: READING_FILTERS, value: readingFilter, onChange: setReadingFilter, color: C.navy },
-    { label: "Ownership", options: OWNERSHIP_FILTERS, value: ownershipFilter, onChange: setOwnershipFilter, color: C.green },
+    { label: "Format", allLabel: "All formats", options: FORMAT_FILTERS, value: formatFilter, onChange: changeFormat },
+    { label: "Status", allLabel: "Any status", options: READING_FILTERS, value: readingFilter, onChange: setReadingFilter },
+    {
+      label: "Ownership",
+      allLabel: "Any",
+      options: OWNERSHIP_FILTERS,
+      value: ownershipFilter,
+      onChange: setOwnershipFilter,
+      disabled: formatFilter === "E-book",
+    },
   ];
 
   const books = useMemo(() => data?.books ?? [], [data]);
@@ -99,40 +105,57 @@ export function LibraryScreen() {
                 <Pressable
                   onPress={toggleFilters}
                   accessibilityRole="button"
-                  accessibilityLabel={filtering ? "Filters (active)" : "Filters"}
+                  accessibilityLabel={filtering ? `Filters, ${activeCount} active` : "Filters"}
                   accessibilityState={{ expanded: filtersOpen }}
                   style={[styles.filterButton, filtersOpen && { backgroundColor: C.navy, borderColor: C.navy }]}
                 >
-                  <Animated.View style={{ transform: [{ rotate: spin }] }}>
-                    <SlidersHorizontal size={18} color={filtersOpen ? C.white : C.navy} />
-                  </Animated.View>
-                  {filtering ? <View style={styles.filterDot} /> : null}
+                  <SlidersHorizontal size={18} color={filtersOpen ? C.white : C.navy} />
+                  {filtering ? (
+                    <View style={styles.badge} importantForAccessibility="no-hide-descendants">
+                      <AppText size={10} weight="bold" color={C.white}>
+                        {activeCount}
+                      </AppText>
+                    </View>
+                  ) : null}
                 </Pressable>
               </View>
-              {panelMounted ? (
-                <View style={{ marginBottom: 4 }}>
-                  {rows.map((row, r) => (
-                    <ScrollView
-                      key={row.label}
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={styles.chips}
-                      accessibilityLabel={row.label}
-                    >
-                      {row.options.map((option, i) => (
-                        <PopIn key={option} progress={progress} start={Math.min(0.5, r * 0.13 + i * 0.06)}>
-                          <Choice
-                            label={option}
-                            active={row.value === option}
-                            onPress={() => row.onChange(option)}
-                            activeColor={row.color}
-                            rounded="pill"
-                            small
-                          />
-                        </PopIn>
-                      ))}
-                    </ScrollView>
+              {filtersOpen ? (
+                <View style={styles.panel}>
+                  <View style={styles.panelHeader}>
+                    <AppText size={12} weight="semibold" color={C.muted}>
+                      FILTER BY
+                    </AppText>
+                    {filtering ? (
+                      <Pressable onPress={clearFilters} hitSlop={12} accessibilityRole="button">
+                        <AppText size={13} weight="semibold" color={C.orange}>
+                          Clear all
+                        </AppText>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                  {rows.map((row) => (
+                    <View key={row.label} style={styles.filterRow}>
+                      <AppText size={13} weight="medium" style={styles.filterLabel}>
+                        {row.label}
+                      </AppText>
+                      <View style={{ flex: 1 }}>
+                        <SelectField
+                          label={row.label}
+                          sheetTitle={row.label}
+                          placeholder={row.allLabel}
+                          value={row.value}
+                          disabled={row.disabled}
+                          options={row.options.map((o) => ({ value: o, label: o === "All" ? row.allLabel : o }))}
+                          onChange={(v) => row.onChange(v || "All")}
+                        />
+                      </View>
+                    </View>
                   ))}
+                  {formatFilter === "E-book" ? (
+                    <AppText size={12} color={C.muted}>
+                      Ownership applies to physical books only.
+                    </AppText>
+                  ) : null}
                 </View>
               ) : null}
               <View style={{ height: 12 }} />
@@ -146,7 +169,14 @@ export function LibraryScreen() {
                 subtitle={profile?.readOnly ? "Your library is read-only." : "Tap + to log the first one."}
               />
             ) : (
-              <EmptyState icon={Search} title="No books match" subtitle="Try a different search or filter." />
+              <View>
+                <EmptyState icon={Search} title="No books match" subtitle="Try a different search or filter." />
+                {filtering ? (
+                  <View style={{ alignItems: "center" }}>
+                    <Button label="Clear filters" variant="outline" onPress={clearFilters} />
+                  </View>
+                ) : null}
+              </View>
             )
           }
         />
@@ -155,15 +185,9 @@ export function LibraryScreen() {
   );
 }
 
-/**
- * Open: the panel's height eases in (LayoutAnimation) while `progress` runs 0 -> 1 and the chips pop in.
- * Close: `progress` runs back to 0 (chips leave in reverse), then the panel collapses.
- * Respects the OS "reduce motion" setting.
- */
+/** Open/close the filter panel with one short height + fade transition; instant when "reduce motion" is on. */
 function useFilterPanel() {
-  const [progress] = useState(() => new Animated.Value(0));
   const [open, setOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
 
   useEffect(() => {
@@ -172,52 +196,12 @@ function useFilterPanel() {
     return () => sub.remove();
   }, []);
 
-  const resize = () => {
-    if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.create(240, "easeInEaseOut", "opacity"));
-  };
-
   const toggle = () => {
-    const opening = !open;
-    setOpen(opening);
-    progress.stopAnimation();
-    if (opening) {
-      resize();
-      setMounted(true);
-      Animated.timing(progress, { toValue: 1, duration: reduceMotion ? 0 : OPEN_MS, easing: Easing.linear, useNativeDriver: true }).start();
-    } else {
-      Animated.timing(progress, { toValue: 0, duration: reduceMotion ? 0 : CLOSE_MS, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(
-        ({ finished }) => {
-          // Not finished means it was reopened mid-close: keep the panel.
-          if (!finished) return;
-          resize();
-          setMounted(false);
-        },
-      );
-    }
+    if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.create(200, "easeInEaseOut", "opacity"));
+    setOpen((o) => !o);
   };
 
-  return { open, mounted, progress, toggle };
-}
-
-/** Each chip bounces in from the right during its own slice [start, start + 0.45] of the panel's progress. */
-function PopIn({ progress, start, children }: { progress: Animated.Value; start: number; children: React.ReactNode }) {
-  const style = useMemo(() => {
-    const t = progress.interpolate({
-      inputRange: [start, start + 0.45],
-      outputRange: [0, 1],
-      extrapolate: "clamp",
-      easing: Easing.out(Easing.back(2)),
-    });
-    return {
-      opacity: progress.interpolate({ inputRange: [start, start + 0.2], outputRange: [0, 1], extrapolate: "clamp" }),
-      transform: [
-        { translateX: t.interpolate({ inputRange: [0, 1], outputRange: [36, 0] }) },
-        { translateY: t.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) },
-        { scale: t.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) },
-      ],
-    };
-  }, [progress, start]);
-  return <Animated.View style={style}>{children}</Animated.View>;
+  return { open, toggle };
 }
 
 const styles = StyleSheet.create({
@@ -232,17 +216,30 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  filterDot: {
+  badge: {
     position: "absolute",
-    top: 7,
-    right: 7,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    top: -6,
+    right: -6,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
     backgroundColor: C.orange,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: C.white,
+    alignItems: "center",
+    justifyContent: "center",
   },
+  panel: {
+    backgroundColor: C.white,
+    borderWidth: 1,
+    borderColor: C.tan,
+    borderRadius: radius.lg,
+    padding: 12,
+    gap: 10,
+  },
+  panelHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  filterRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  filterLabel: { width: 80 },
   searchIcon: { position: "absolute", left: 12, zIndex: 1 },
-  chips: { gap: 6, paddingVertical: 4 },
 });

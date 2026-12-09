@@ -1,4 +1,9 @@
 import type {
+  AfterwordBook,
+  AfterwordComment,
+  AfterwordFeedPage,
+  AfterwordPost,
+  AfterwordThread,
   AdminPlan,
   AdminReport,
   AdminReportList,
@@ -63,6 +68,26 @@ export const shareApi = {
 export const booksApi = {
   search: (title: string) => apiRequest<{ results: BookSearchResult[] }>("GET", "/books/search", { query: { title } }),
   editions: (workKey: string) => apiRequest<{ editions: BookEdition[] }>("GET", "/books/editions", { query: { workKey } }),
+  /** Title-or-author search for picking the book a post is about. */
+  works: (q: string) => apiRequest<{ results: AfterwordBook[] }>("GET", "/books/works", { query: { q } }),
+};
+
+export const afterwordApi = {
+  feed: (cursor?: string) => apiRequest<AfterwordFeedPage>("GET", "/afterword/posts", { query: { cursor } }),
+  post: (id: string) =>
+    apiRequest<{ post: AfterwordPost; comments: AfterwordThread[] }>("GET", `/afterword/posts/${encodeURIComponent(id)}`),
+  createPost: (body: string, book: AfterwordBook) =>
+    apiRequest<{ post: AfterwordPost }>("POST", "/afterword/posts", { body: { body, book } }),
+  updatePost: (id: string, body: string) =>
+    apiRequest<{ post: AfterwordPost }>("PATCH", `/afterword/posts/${encodeURIComponent(id)}`, { body: { body } }),
+  deletePost: (id: string) => apiRequest<void>("DELETE", `/afterword/posts/${encodeURIComponent(id)}`),
+  addComment: (postId: string, body: string, parentId?: string | null) =>
+    apiRequest<{ comment: AfterwordComment }>("POST", `/afterword/posts/${encodeURIComponent(postId)}/comments`, {
+      body: { body, parentId: parentId || undefined },
+    }),
+  updateComment: (id: string, body: string) =>
+    apiRequest<{ comment: AfterwordComment }>("PATCH", `/afterword/comments/${encodeURIComponent(id)}`, { body: { body } }),
+  deleteComment: (id: string) => apiRequest<void>("DELETE", `/afterword/comments/${encodeURIComponent(id)}`),
 };
 
 export const billingApi = {

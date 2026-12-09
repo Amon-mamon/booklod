@@ -27,13 +27,15 @@ export interface BookEditionResult {
 }
 
 const OPEN_LIBRARY = "https://openlibrary.org";
+// Open Library asks API clients to identify themselves with a User-Agent.
+const OPEN_LIBRARY_HEADERS = { Accept: "application/json", "User-Agent": "Booklod/1.0 (book tracking app)" };
 const SEARCH_FIELDS =
   "key,title,subtitle,author_name,first_publish_year,publisher,isbn,cover_i,language,edition_count,number_of_pages_median";
 
 async function fetchJson(url: string): Promise<unknown> {
   let response: Response;
   try {
-    response = await fetch(url, { headers: { Accept: "application/json" }, next: { revalidate: 3600 } });
+    response = await fetch(url, { headers: OPEN_LIBRARY_HEADERS, next: { revalidate: 3600 } });
   } catch {
     throw new ApiError("upstream_error", "We couldn't search for books right now.");
   }
@@ -68,6 +70,32 @@ export async function searchBooks(title: string, limit = 6): Promise<BookSearchR
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map(({ doc }) => toSearchResult(doc));
+}
+
+export interface WorkSearchResult {
+  /** Open Library work key, e.g. "/works/OL45883W". */
+  key: string;
+  title: string;
+  author: string;
+  coverId: number | null;
+}
+
+const WORK_FIELDS = "key,title,author_name,cover_i";
+
+/** Title-or-author search (Open Library's general q= query) for picking a work. */
+export async function searchWorks(query: string, limit = 8): Promise<WorkSearchResult[]> {
+  const url = `${OPEN_LIBRARY}/search.json?q=${encodeURIComponent(query)}&fields=${WORK_FIELDS}&limit=${limit}`;
+  const data = (await fetchJson(url)) as {
+    docs?: Array<{ key?: string; title?: string; author_name?: string[]; cover_i?: number }>;
+  };
+  return (data.docs || [])
+    .filter((doc) => doc.title && doc.key && /^\/works\/OL\d+W$/.test(doc.key))
+    .map((doc) => ({
+      key: doc.key as string,
+      title: doc.title as string,
+      author: (doc.author_name || []).slice(0, 3).join(", "),
+      coverId: typeof doc.cover_i === "number" && doc.cover_i > 0 ? doc.cover_i : null,
+    }));
 }
 
 function firstString(value: unknown): string {

@@ -7,7 +7,7 @@ import {
   mutateLibrary,
   replaceBookOp,
 } from "../../../../../../lib/api/services/library";
-import { isValidBookId, parseBook } from "../../../../../../lib/api/validation";
+import { isValidBookId, parseBook, requireEbookSource } from "../../../../../../lib/api/validation";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -32,7 +32,7 @@ export const PUT = handler(async (request: Request, context: Context) => {
   const id = await bookId(context);
   const { user } = await requireUserForWrite(request);
   const body = (await readJson(request)) as { book?: unknown } | null;
-  const book = parseBook(body?.book, id);
+  const book = requireEbookSource(parseBook(body?.book, id));
   const { books, revision } = await mutateLibrary(createServiceClient(), user.id, replaceBookOp(book));
   return json({ book: findBook(books, id), revision });
 });

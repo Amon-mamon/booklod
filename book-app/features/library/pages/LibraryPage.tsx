@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
-import { Search, SlidersHorizontal, Library as LibraryIcon } from "lucide-react";
+import { Search, SlidersHorizontal, ChevronDown, Library as LibraryIcon } from "lucide-react";
 import { C } from "../../../app/components/theme";
-import { OWNERSHIP, READING } from "../../shared/shared";
+import { displayFormat, OWNERSHIP, READING } from "../../shared/shared";
 import { EmptyState } from "../components/ReadingDigest";
 import { BookCard } from "../components/BookCard";
 import { ReadOnlyBanner } from "../../shared/components/PlanNotices";
@@ -19,7 +19,7 @@ export const OWNERSHIP_FILTERS = ["All", "Have It", "Lent Out", "Given Away", "N
 
 export const READING_FILTERS = ["All", "To Read", "Reading", "Done Reading"];
 
-export const FORMAT_FILTERS = ["All", "Physical", "E-book", "Kindle"];
+export const FORMAT_FILTERS = ["All", "Physical", "E-book"];
 
 
 interface LibraryProps {
@@ -36,10 +36,35 @@ export function Library({ books, profile, onOpen }: LibraryProps) {
   const [formatFilter, setFormatFilter] = useState("All");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtering = readingFilter !== "All" || ownershipFilter !== "All" || formatFilter !== "All";
-  const filterRows = [
-    { label: "Format", options: FORMAT_FILTERS, value: formatFilter, onChange: setFormatFilter, color: C.orange },
-    { label: "Reading status", options: READING_FILTERS, value: readingFilter, onChange: setReadingFilter, color: C.navy },
-    { label: "Ownership", options: OWNERSHIP_FILTERS, value: ownershipFilter, onChange: setOwnershipFilter, color: C.green },
+  const activeCount = [readingFilter, ownershipFilter, formatFilter].filter((v) => v !== "All").length;
+  const clearFilters = () => {
+    setFormatFilter("All");
+    setReadingFilter("All");
+    setOwnershipFilter("All");
+  };
+  // Ownership only exists on physical books, so picking E-book resets and locks it.
+  const changeFormat = (value: string) => {
+    setFormatFilter(value);
+    if (value === "E-book") setOwnershipFilter("All");
+  };
+  const filterRows: {
+    label: string;
+    allLabel: string;
+    options: string[];
+    value: string;
+    onChange: (value: string) => void;
+    disabled?: boolean;
+  }[] = [
+    { label: "Format", allLabel: "All formats", options: FORMAT_FILTERS, value: formatFilter, onChange: changeFormat },
+    { label: "Status", allLabel: "Any status", options: READING_FILTERS, value: readingFilter, onChange: setReadingFilter },
+    {
+      label: "Ownership",
+      allLabel: "Any",
+      options: OWNERSHIP_FILTERS,
+      value: ownershipFilter,
+      onChange: setOwnershipFilter,
+      disabled: formatFilter === "E-book",
+    },
   ];
 
   const filtered = books.filter((b) => {
@@ -55,7 +80,7 @@ export function Library({ books, profile, onOpen }: LibraryProps) {
     const matchesReading =
       readingFilter === "All" ||
       READING[b.readingStatus || "toread"]?.label === readingFilter;
-    const matchesFormat = formatFilter === "All" || (b.format || "Physical") === formatFilter;
+    const matchesFormat = formatFilter === "All" || (displayFormat(b.format) || "Physical") === formatFilter;
     return matchesQuery && matchesOwnership && matchesReading && matchesFormat;
   });
 
@@ -87,7 +112,7 @@ export function Library({ books, profile, onOpen }: LibraryProps) {
         </div>
         <button
           onClick={() => setFiltersOpen((open) => !open)}
-          aria-label={filtering ? "Filters (active)" : "Filters"}
+          aria-label={filtering ? `Filters, ${activeCount} active` : "Filters"}
           aria-expanded={filtersOpen}
           aria-controls="library-filters"
           title="Filters"
@@ -98,51 +123,85 @@ export function Library({ books, profile, onOpen }: LibraryProps) {
             border: `1px solid ${filtersOpen ? C.navy : C.tan}`,
           }}
         >
-          <SlidersHorizontal
-            size={18}
-            className="transition-transform duration-500 ease-[cubic-bezier(.34,1.56,.64,1)] motion-reduce:transition-none"
-            style={{ transform: filtersOpen ? "rotate(180deg)" : "none" }}
-          />
+          <SlidersHorizontal size={18} />
           {filtering && (
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full border border-white" style={{ background: C.orange }} />
+            <span
+              aria-hidden
+              className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full border-2 border-white text-[10px] font-bold leading-[14px] text-center text-white"
+              style={{ background: C.orange }}
+            >
+              {activeCount}
+            </span>
           )}
         </button>
       </div>
 
-      {/* The panel slides open (grid row 0fr -> 1fr) while each chip pops in, staggered by row and position.
-          inert keeps the hidden chips out of the tab order. */}
+      {/* One panel, one motion: the card slides open (grid rows 0fr -> 1fr). inert keeps closed controls out of the tab order. */}
       <div
         id="library-filters"
         inert={!filtersOpen}
-        className={`grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none ${filtersOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+        className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${filtersOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
       >
         <div className="overflow-hidden">
-          <div className="pb-3">
-            {filterRows.map((row, r) => (
-              <div key={row.label} role="group" aria-label={row.label} className="flex gap-1.5 overflow-x-auto py-1 -mx-1 px-1">
-                {row.options.map((f, i) => {
-                  const active = row.value === f;
-                  return (
-                    <button
-                      key={f}
-                      onClick={() => row.onChange(f)}
-                      aria-pressed={active}
-                      className={`flex-shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-[opacity,translate,scale] duration-[450ms] ease-[cubic-bezier(.34,1.56,.64,1)] motion-reduce:transition-none ${
-                        filtersOpen ? "opacity-100 translate-x-0 translate-y-0 scale-100" : "opacity-0 translate-x-8 -translate-y-2 scale-50"
-                      }`}
-                      style={{
-                        transitionDelay: `${filtersOpen ? r * 90 + i * 45 : (filterRows.length - 1 - r) * 30}ms`,
-                        background: active ? row.color : "white",
-                        color: active ? "white" : C.navy,
-                        border: `1px solid ${active ? row.color : C.tan}`,
-                      }}
-                    >
-                      {f}
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
+          <div className="mb-3 rounded-2xl bg-white p-3" style={{ border: `1px solid ${C.tan}` }}>
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: C.muted }}>
+                Filter by
+              </span>
+              {filtering && (
+                <button
+                  onClick={clearFilters}
+                  className="-my-2 -mr-2 px-2 py-2 text-xs font-semibold underline-offset-2 hover:underline"
+                  style={{ color: C.orange }}
+                >
+                  Clear all
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
+              {filterRows.map((row) => {
+                const active = row.value !== "All";
+                const disabled = row.disabled ?? false;
+                return (
+                  <label key={row.label} className="block min-w-0">
+                    <span className="mb-1 block text-xs font-medium" style={{ color: C.navy }}>
+                      {row.label}
+                    </span>
+                    <span className="relative block">
+                      <select
+                        value={row.value}
+                        disabled={disabled}
+                        onChange={(e) => row.onChange(e.target.value)}
+                        className="h-11 w-full cursor-pointer appearance-none truncate rounded-xl pl-3 pr-8 text-sm outline-none transition-colors focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50"
+                        style={{
+                          background: active ? C.navyT : "white",
+                          color: C.navy,
+                          fontWeight: active ? 600 : 400,
+                          border: `1px solid ${active ? C.navy : C.tan}`,
+                        }}
+                      >
+                        {row.options.map((f) => (
+                          <option key={f} value={f}>
+                            {f === "All" ? row.allLabel : f}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        size={16}
+                        aria-hidden
+                        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"
+                        style={{ color: C.muted }}
+                      />
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            {formatFilter === "E-book" && (
+              <p className="mt-2 text-xs" style={{ color: C.muted }}>
+                Ownership applies to physical books only.
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -155,7 +214,20 @@ export function Library({ books, profile, onOpen }: LibraryProps) {
             subtitle={profile.readOnly ? "Your library is read-only, so books can't be added." : "Tap + to log the first one."}
           />
         ) : (
-          <EmptyState icon={Search} title="No books match" subtitle="Try a different search or filter." />
+          <div>
+            <EmptyState icon={Search} title="No books match" subtitle="Try a different search or filter." />
+            {filtering && (
+              <div className="-mt-2 flex justify-center">
+                <button
+                  onClick={clearFilters}
+                  className="rounded-xl px-4 py-2.5 text-sm font-semibold"
+                  style={{ color: C.navy, border: `1px solid ${C.tan}`, background: "white" }}
+                >
+                  Clear filters
+                </button>
+              </div>
+            )}
+          </div>
         )
       ) : (
         <div className="space-y-2.5">

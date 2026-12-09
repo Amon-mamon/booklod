@@ -29,6 +29,8 @@ export const RATE_LIMITS = {
   write: { name: "write", limit: 60, windowMs: 60_000 },
   /** Public, unauthenticated reads (shared shelves, plans, settings). */
   public: { name: "public", limit: 60, windowMs: 60_000 },
+  /** Afterword avatar images (public, cached by clients). */
+  avatar: { name: "avatar", limit: 300, windowMs: 60_000 },
   /** Admin API. */
   admin: { name: "admin", limit: 120, windowMs: 60_000 },
   /** POST /billing/sync, per user: each call hits the RevenueCat REST API. */

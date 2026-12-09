@@ -1,13 +1,12 @@
 import { View } from "react-native";
 import { Image } from "expo-image";
-import { Book, BookMarked, Tablet } from "lucide-react-native";
+import { Book, Tablet } from "lucide-react-native";
 import type { BookFormat, BookRecord } from "@/types/booklod";
 import { statusColor } from "@/utils/book-meta";
 
-/** Format icon (Physical / E-book / Kindle) as a static component. */
+/** Format icon (Physical / E-book; legacy Kindle shows as E-book) as a static component. */
 export function FormatIcon({ format, size, color }: { format?: BookFormat; size: number; color: string }) {
-  if (format === "E-book") return <Tablet size={size} color={color} />;
-  if (format === "Kindle") return <BookMarked size={size} color={color} />;
+  if (format === "E-book" || format === "Kindle") return <Tablet size={size} color={color} />;
   return <Book size={size} color={color} />;
 }
 

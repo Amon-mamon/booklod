@@ -1,6 +1,6 @@
 import { Archive, Book, BookMarked, Gift, MapPin, Tablet, Users, type LucideIcon } from "lucide-react-native";
 import { C } from "@/theme";
-import type { BookFormat, BookRecord, OwnershipStatus, ReadingStatus } from "@/types/booklod";
+import { EBOOK_SOURCES, type BookFormat, type BookRecord, type EbookSourceType, type OwnershipStatus, type ReadingStatus } from "@/types/booklod";
 
 // Mirrors book-app/features/shared/shared.ts so both apps label books the same.
 
@@ -25,9 +25,23 @@ export const FORMATS: Record<BookFormat, { icon: LucideIcon; label: string }> = 
   Kindle: { icon: BookMarked, label: "Kindle" },
 };
 
+/** "Kindle" is a legacy stored format: it displays and filters as an E-book. */
+export function displayFormat(format?: BookFormat): BookFormat | undefined {
+  return format === "Kindle" ? "E-book" : format;
+}
+
+/** The book's ebook source, treating legacy "Kindle" books as source "kindle". */
+export function ebookSourceOf(book: Pick<BookRecord, "format" | "ebookSourceType">): EbookSourceType | "" {
+  return book.ebookSourceType || (book.format === "Kindle" ? "kindle" : "");
+}
+
+export function ebookSourceLabel(type?: EbookSourceType | ""): string {
+  return EBOOK_SOURCES.find((s) => s.value === type)?.label || "";
+}
+
 export const READING_FILTERS = ["All", "To Read", "Reading", "Done Reading"] as const;
 export const OWNERSHIP_FILTERS = ["All", "Have It", "Lent Out", "Given Away", "No Longer Have It"] as const;
-export const FORMAT_FILTERS = ["All", "Physical", "E-book", "Kindle"] as const;
+export const FORMAT_FILTERS = ["All", "Physical", "E-book"] as const;
 
 /** Overall "vibe" color for a book — drives the cover badge tint. */
 export function statusColor(book: Pick<BookRecord, "readingStatus" | "format" | "ownershipStatus">) {
@@ -57,7 +71,7 @@ export function filterBooks(books: BookRecord[], query: string, readingFilter: s
       ownershipFilter === "All" ||
       (b.format === "Physical" && !!b.ownershipStatus && OWNERSHIP[b.ownershipStatus]?.label === ownershipFilter);
     const matchesReading = readingFilter === "All" || READING[b.readingStatus || "toread"]?.label === readingFilter;
-    const matchesFormat = formatFilter === "All" || (b.format || "Physical") === formatFilter;
+    const matchesFormat = formatFilter === "All" || (displayFormat(b.format) || "Physical") === formatFilter;
     return matchesQuery && matchesOwnership && matchesReading && matchesFormat;
   });
 }

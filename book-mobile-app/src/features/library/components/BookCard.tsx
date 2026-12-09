@@ -4,7 +4,7 @@ import { AppText } from "@/components/ui/AppText";
 import { Pill } from "@/components/ui/primitives";
 import { C, radius } from "@/theme";
 import type { BookRecord } from "@/types/booklod";
-import { cardStatusText, FORMATS, statusColor } from "@/utils/book-meta";
+import { cardStatusText, displayFormat, FORMATS, statusColor } from "@/utils/book-meta";
 import { BookCover, FormatIcon } from "./BookCover";
 
 export const BookCard = memo(function BookCard({ book, onPress }: { book: BookRecord; onPress: () => void }) {
@@ -34,7 +34,7 @@ export const BookCard = memo(function BookCard({ book, onPress }: { book: BookRe
             <View style={styles.format}>
               <FormatIcon format={book.format} size={11} color={C.faint} />
               <AppText size={11} color={C.faint}>
-                {FORMATS[book.format]?.label}
+                {FORMATS[displayFormat(book.format)!]?.label}
               </AppText>
             </View>
           ) : null}

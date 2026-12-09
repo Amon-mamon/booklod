@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from "react-native";
-import { Tabs, router } from "expo-router";
-import { BarChart2, Bell, Library, Plus, User } from "lucide-react-native";
+import { Tabs, router, usePathname } from "expo-router";
+import { BarChart2, Library, MessagesSquare, Plus, User } from "lucide-react-native";
 import { C, fonts } from "@/theme";
 
 export default function TabsLayout() {
@@ -16,22 +16,24 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="library" options={{ title: "Library", tabBarIcon: ({ color }) => <Library size={19} color={color} /> }} />
+      <Tabs.Screen name="afterword" options={{ title: "Afterword", tabBarIcon: ({ color }) => <MessagesSquare size={19} color={color} /> }} />
+      {/* Not a real tab: the floating button opens Add Book (or Create Post on Afterword) on top. */}
+      <Tabs.Screen name="add" options={{ title: "Add", tabBarButton: () => <AddButton /> }} />
       <Tabs.Screen name="digest" options={{ title: "Digest", tabBarIcon: ({ color }) => <BarChart2 size={19} color={color} /> }} />
-      {/* Not a real tab: the floating button opens the Add Book screen on top. */}
-      <Tabs.Screen name="add" options={{ title: "Add Book", tabBarButton: () => <AddBookButton /> }} />
-      <Tabs.Screen name="notifications" options={{ title: "Notifications", tabBarIcon: ({ color }) => <Bell size={19} color={color} /> }} />
       <Tabs.Screen name="profile" options={{ title: "Profile", tabBarIcon: ({ color }) => <User size={19} color={color} /> }} />
     </Tabs>
   );
 }
 
-function AddBookButton() {
+/** On the Afterword tab, + writes a post; everywhere else it adds a book. */
+function AddButton() {
+  const onAfterword = usePathname().startsWith("/afterword");
   return (
     <View style={styles.slot}>
       <Pressable
-        onPress={() => router.push("/books/new")}
+        onPress={() => router.push(onAfterword ? "/afterword/new" : "/books/new")}
         accessibilityRole="button"
-        accessibilityLabel="Add book"
+        accessibilityLabel={onAfterword ? "Write a post" : "Add book"}
         style={({ pressed }) => [styles.fab, pressed && { opacity: 0.85 }]}
       >
         <Plus size={28} color={C.white} />

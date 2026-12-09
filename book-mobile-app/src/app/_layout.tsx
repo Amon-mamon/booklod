@@ -44,6 +44,10 @@ function RootNavigator() {
         <Stack.Screen name="premium" />
         {/* No back swipe: it would close the recap while swiping to the previous slide. */}
         <Stack.Screen name="recap" options={{ animation: "slide_from_bottom", gestureEnabled: false }} />
+        <Stack.Screen name="notifications" />
+        <Stack.Screen name="afterword/new" options={{ presentation: "modal" }} />
+        <Stack.Screen name="afterword/[id]/index" />
+        <Stack.Screen name="afterword/[id]/edit" options={{ presentation: "modal" }} />
         {/* Admin screens: the API enforces admin access on every request. */}
         <Stack.Screen name="admin/index" />
         <Stack.Screen name="admin/users/[id]" />

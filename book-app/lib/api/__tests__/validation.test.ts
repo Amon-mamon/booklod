@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../http";
-import { parseBook, parseLibraryReplace, parseProfilePatch, parseYear } from "../validation";
+import { parseBook, parseLibraryReplace, parseProfilePatch, parseYear, requireEbookSource } from "../validation";
 
 describe("parseBook", () => {
   it("keeps known fields and applies defaults", () => {
@@ -26,6 +26,32 @@ describe("parseBook", () => {
     expect(() => parseBook({ title: "A", format: "Scroll" }, "b")).toThrow(/format/);
     expect(() => parseBook({ title: "A", startDate: "05/11/2026" }, "b")).toThrow(/startDate/);
     expect(() => parseBook({ title: "A", pageCount: -2 }, "b")).toThrow(/pageCount/);
+  });
+
+  it("accepts predefined categories, allows clearing, and rejects others", () => {
+    expect(parseBook({ title: "A", category: "Mystery & Thriller" }, "b").category).toBe("Mystery & Thriller");
+    expect(parseBook({ title: "A", category: "" }, "b").category).toBe("");
+    expect(parseBook({ title: "A" }, "b").category).toBeUndefined();
+    expect(() => parseBook({ title: "A", category: "Cookbooks" }, "b")).toThrow(/category/);
+  });
+
+  it("validates ebook source fields and keeps them when the format changes", () => {
+    const ebook = parseBook({ title: "A", format: "E-book", ebookSourceType: "app", ebookSourceReference: " Kobo " }, "b");
+    expect(ebook.ebookSourceType).toBe("app");
+    expect(ebook.ebookSourceReference).toBe("Kobo");
+    expect(() => parseBook({ title: "A", ebookSourceType: "nook" }, "b")).toThrow(/ebookSourceType/);
+    const physical = parseBook({ title: "A", format: "Physical", ebookSourceType: "website", ebookSourceReference: "https://x.y" }, "b");
+    expect(physical.ebookSourceType).toBe("website");
+    expect(physical.ebookSourceReference).toBe("https://x.y");
+  });
+
+  it("requires an ebook source on single-book saves of E-books only", () => {
+    expect(() => requireEbookSource(parseBook({ title: "A", format: "E-book" }, "b"))).toThrow(/ebookSourceType/);
+    expect(() => requireEbookSource(parseBook({ title: "A", format: "E-book", ebookSourceType: "" }, "b"))).toThrow(/ebookSourceType/);
+    expect(requireEbookSource(parseBook({ title: "A", format: "E-book", ebookSourceType: "kindle" }, "b")).ebookSourceType).toBe("kindle");
+    expect(() => requireEbookSource(parseBook({ title: "A", format: "Physical" }, "b"))).not.toThrow();
+    // Legacy Kindle books are still accepted.
+    expect(() => requireEbookSource(parseBook({ title: "A", format: "Kindle" }, "b"))).not.toThrow();
   });
 
   it("clears ownership for non-physical formats", () => {
@@ -54,6 +80,17 @@ describe("parseProfilePatch", () => {
 });
 
 describe("parseLibraryReplace", () => {
+  it("keeps existing E-books without a source and legacy Kindle books", () => {
+    const { books } = parseLibraryReplace({
+      books: [
+        { id: "b_1", title: "A", format: "E-book" },
+        { id: "b_2", title: "B", format: "Kindle" },
+      ],
+      expectedRevision: 1,
+    });
+    expect(books.map((b) => b.format)).toEqual(["E-book", "Kindle"]);
+  });
+
   it("rejects duplicate ids and bad revisions", () => {
     expect(() => parseLibraryReplace({ books: [{ id: "a", title: "x" }, { id: "a", title: "y" }], expectedRevision: 0 })).toThrow(/duplicated/);
     expect(() => parseLibraryReplace({ books: [], expectedRevision: -1 })).toThrow(/expectedRevision/);

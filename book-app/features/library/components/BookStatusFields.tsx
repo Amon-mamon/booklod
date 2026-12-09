@@ -1,9 +1,11 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { C } from "../../../app/components/theme";
 import { FieldLabel } from "../../../app/components/ui/FieldLabel";
 import { inputClass, inputStyle } from "../../../app/components/ui/formStyles";
 import { FORMATS, OWNERSHIP, READING } from "../../shared/shared";
+import { SELECTABLE_FORMATS } from "../../shared/types";
 import type { BookFormat, OwnershipStatus, ReadingStatus } from "../../shared/types";
 
 interface BookStatusFieldsProps {
@@ -28,6 +30,8 @@ interface BookStatusFieldsProps {
   onLastPageReadChange: (value: string) => void;
   onReviewChange: (value: string) => void;
   onNotesChange: (value: string) => void;
+  /** Rendered directly above the Notes field (e.g. format-specific fields). */
+  beforeNotes?: ReactNode;
 }
 
 export function BookStatusFields({
@@ -52,6 +56,7 @@ export function BookStatusFields({
   onLastPageReadChange,
   onReviewChange,
   onNotesChange,
+  beforeNotes,
 }: BookStatusFieldsProps) {
   const activeOwnership = OWNERSHIP[ownershipStatus || "have"];
 
@@ -60,8 +65,9 @@ export function BookStatusFields({
       <div className="mb-4">
         <FieldLabel>Format</FieldLabel>
         <div className="flex gap-2">
-          {(Object.entries(FORMATS) as Array<[BookFormat, (typeof FORMATS)[BookFormat]]>).map(
-            ([key, item]) => {
+          {SELECTABLE_FORMATS.map(
+            (key) => {
+              const item = FORMATS[key];
               const Icon = item.icon;
               const active = format === key;
               return (
@@ -210,6 +216,8 @@ export function BookStatusFields({
           </div>
         )}
       </div>
+
+      {beforeNotes}
 
       <div className="mb-4">
         <FieldLabel optional>Notes</FieldLabel>

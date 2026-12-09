@@ -1,6 +1,6 @@
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { Bell, Megaphone } from "lucide-react-native";
-import { AppHeader, Screen } from "@/components/layout/Screen";
+import { BackHeader, Screen } from "@/components/layout/Screen";
 import { AppText } from "@/components/ui/AppText";
 import { Card, EmptyState, LoadingView } from "@/components/ui/primitives";
 import { useAppSettings } from "@/features/profile/hooks/useProfile";
@@ -13,10 +13,7 @@ export function NotificationsScreen() {
 
   return (
     <Screen>
-      <AppHeader />
-      <AppText weight="semibold" size={20} style={{ marginBottom: 20 }}>
-        Notifications
-      </AppText>
+      <BackHeader title="Notifications" />
       {isLoading ? (
         <LoadingView />
       ) : (

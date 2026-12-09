@@ -3,7 +3,7 @@
 // renders the shared header, banners and tab bar around the current page.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Plus, BarChart2, Bell, Library as LibraryIcon, Loader2, User as UserIcon } from "lucide-react";
+import { Plus, BarChart2, Bell, Library as LibraryIcon, Loader2, MessagesSquare, User as UserIcon } from "lucide-react";
 import { C } from "../../app/components/theme";
 import { ConfirmModal } from "../../app/components/ui/ConfirmModal";
 import { LogoMark } from "../../app/components/ui/LogoMark";
@@ -259,15 +259,17 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // The recap fills the whole screen and has its own close button.
   const fullScreen = pathname === "/app/digest/recap";
+  // Top-level pages show the tab bar; detail pages, forms and Notifications have their own back buttons.
   const tab = pathname === "/app/digest"
     ? "digest"
-    : pathname.startsWith("/app/notifications")
-      ? "notifications"
+    : pathname === "/app/afterword"
+      ? "afterword"
       : pathname.startsWith("/app/profile")
         ? "profile"
         : pathname === "/app/library"
           ? "library"
           : null;
+  const hasNews = Boolean(settings?.announcement_enabled && settings.announcement_text);
 
   return (
     <AppContext.Provider
@@ -291,13 +293,25 @@ export function AppShell({ children }: { children: ReactNode }) {
     >
       <div style={{ background: C.cream, fontFamily: "'Poppins', sans-serif" }} className="w-full min-h-full px-4 pt-5">
         {!fullScreen && (
-          <div className="max-w-xl mx-auto flex items-center mb-5">
+          <div className="max-w-xl mx-auto flex items-center justify-between mb-5">
             <button onClick={() => router.push("/app/library")} className="flex items-center gap-2.5">
               <LogoMark size={30} />
               <h1 className="text-lg font-bold leading-none" style={{ color: C.navy }}>
                 Book<span style={{ color: C.green }}>l</span>
                 <span style={{ color: C.orange }}>od</span>
               </h1>
+            </button>
+            <button
+              onClick={() => router.push("/app/notifications")}
+              aria-label={hasNews ? "Notifications, new update" : "Notifications"}
+              aria-current={pathname.startsWith("/app/notifications") ? "page" : undefined}
+              className="relative p-2 -mr-2 rounded-full hover:bg-black/5 transition"
+              style={{ color: C.navy }}
+            >
+              <Bell size={22} />
+              {hasNews && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full border" style={{ background: C.orange, borderColor: C.cream }} />
+              )}
             </button>
           </div>
         )}
@@ -320,19 +334,22 @@ export function AppShell({ children }: { children: ReactNode }) {
           <nav aria-label="Main" className="fixed bottom-0 left-0 right-0 bg-white border-t flex justify-center gap-1 py-2" style={{ borderColor: C.tan }}>
             <div className="max-w-xl w-full flex items-center gap-2 px-4">
               <TabButton active={tab === "library"} icon={LibraryIcon} label="Library" onClick={() => router.push("/app/library")} />
-              <TabButton active={tab === "digest"} icon={BarChart2} label="Digest" onClick={() => router.push("/app/digest")} />
+              <TabButton active={tab === "afterword"} icon={MessagesSquare} label="Afterword" onClick={() => router.push("/app/afterword")} />
               <div className="flex-1 flex justify-center">
+                {/* On Afterword, + writes a post; everywhere else it adds a book. */}
                 <button
-                  onClick={requestAddBook}
-                  aria-label={profile.readOnly ? "Add book (your library is read-only)" : "Add book"}
-                  title={profile.readOnly ? "Your library is read-only" : "Add book"}
+                  onClick={tab === "afterword" ? () => router.push("/app/afterword/new") : requestAddBook}
+                  aria-label={
+                    tab === "afterword" ? "Write a post" : profile.readOnly ? "Add book (your library is read-only)" : "Add book"
+                  }
+                  title={tab === "afterword" ? "Write a post" : profile.readOnly ? "Your library is read-only" : "Add book"}
                   className="-mt-8 w-14 h-14 rounded-full flex items-center justify-center text-white shadow-lg border-4 transition active:scale-95"
                   style={{ background: C.orange, borderColor: C.cream }}
                 >
                   <Plus size={26} />
                 </button>
               </div>
-              <TabButton active={tab === "notifications"} icon={Bell} label="Notifications" onClick={() => router.push("/app/notifications")} />
+              <TabButton active={tab === "digest"} icon={BarChart2} label="Digest" onClick={() => router.push("/app/digest")} />
               <TabButton active={tab === "profile"} icon={UserIcon} label="Profile" onClick={() => router.push("/app/profile")} />
             </div>
           </nav>

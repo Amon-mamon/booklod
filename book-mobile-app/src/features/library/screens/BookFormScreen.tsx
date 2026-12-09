@@ -15,24 +15,33 @@ import { TextField } from "@/components/ui/TextField";
 import { pickCompressedImage } from "@/lib/images";
 import { useToast } from "@/providers/ToastProvider";
 import { C, radius } from "@/theme";
-import type { BookEdition, BookFormat, BookInput, BookRecord, BookSearchResult, ReadingStatus } from "@/types/booklod";
-import { FORMATS, OWNERSHIP, READING, type OwnedStatus } from "@/utils/book-meta";
+import { BOOK_CATEGORIES, EBOOK_SOURCES, SELECTABLE_FORMATS, type BookEdition, type BookInput, type BookRecord, type BookSearchResult, type EbookSourceType, type ReadingStatus } from "@/types/booklod";
+import { ebookSourceOf, FORMATS, OWNERSHIP, READING, type OwnedStatus } from "@/utils/book-meta";
 import { todayISO } from "@/utils/dates";
 import { LimitNotice, ReadOnlyNotice, UpgradeSheet } from "@/features/billing/components/UpgradePrompt";
 import { isPremiumActive, upgradeReason, type UpgradeReason } from "@/features/billing/plan";
 import { useProfile } from "@/features/profile/hooks/useProfile";
 import { BookLookup } from "../components/BookLookup";
+import { CategoryField } from "../components/CategoryField";
+import { SelectField } from "../components/SelectField";
 import { DateField } from "../components/DateField";
 import { useBook, useDeleteBook, useLibrary, useSaveBook } from "../hooks/useLibrary";
 
-type FormState = Required<Omit<BookInput, "isbn">>;
+// The stored ebookSourceReference is split into appName / websiteUrl while editing,
+// so switching between App and Website URL never loses what was typed.
+type FormState = Required<Omit<BookInput, "isbn" | "ebookSourceReference">> & { appName: string; websiteUrl: string };
 
 function initialState(book?: BookRecord, lend?: boolean): FormState {
   return {
     title: book?.title || "",
     subtitle: book?.subtitle || "",
     author: book?.author || "",
-    format: book?.format || "Physical",
+    category: book?.category && (BOOK_CATEGORIES as readonly string[]).includes(book.category) ? book.category : "",
+    // Legacy "Kindle" books open as an E-book whose source is Kindle.
+    format: book?.format === "Kindle" ? "E-book" : book?.format || "Physical",
+    ebookSourceType: book ? ebookSourceOf(book) : "",
+    appName: book?.ebookSourceType === "app" ? book.ebookSourceReference || "" : "",
+    websiteUrl: book?.ebookSourceType === "website" ? book.ebookSourceReference || "" : "",
     ownershipStatus: lend ? "lent" : book?.ownershipStatus || "have",
     ownershipDetail: lend ? "" : book?.ownershipDetail || "",
     readingStatus: book?.readingStatus || "toread",
@@ -96,6 +105,7 @@ function BookForm({ initial, lend }: { initial?: BookRecord; lend: boolean }) {
 
   const [form, setForm] = useState<FormState>(() => initialState(initial, lend));
   const [titleError, setTitleError] = useState(false);
+  const [ebookSourceError, setEbookSourceError] = useState(false);
   const [showEdition, setShowEdition] = useState(false);
   const [imageBusy, setImageBusy] = useState(false);
   const [editions, setEditions] = useState<BookEdition[]>([]);
@@ -185,9 +195,18 @@ function BookForm({ initial, lend }: { initial?: BookRecord; lend: boolean }) {
       setTitleError(true);
       return;
     }
+    if (form.format === "E-book" && !form.ebookSourceType) {
+      setEbookSourceError(true);
+      toast("Select an ebook source to save this e-book.", "error");
+      return;
+    }
     try {
+      const { appName, websiteUrl, ...fields } = form;
       const payload: BookInput = {
-        ...form,
+        ...fields,
+        // Kept even when the format isn't E-book, so switching back restores them.
+        ebookSourceReference:
+          form.ebookSourceType === "app" ? appName.trim() : form.ebookSourceType === "website" ? websiteUrl.trim() : "",
         ownershipStatus: form.format === "Physical" ? form.ownershipStatus : "",
         ownershipDetail: form.format === "Physical" ? form.ownershipDetail : "",
         lastPageRead: form.lastPageRead === "" ? "" : Number(form.lastPageRead),
@@ -285,11 +304,16 @@ function BookForm({ initial, lend }: { initial?: BookRecord; lend: boolean }) {
             <TextField value={form.author} onChangeText={(v) => set("author", v)} placeholder="e.g. Erin Morgenstern" />
           </View>
 
+          <View style={styles.field}>
+            <FieldLabel optional>Category</FieldLabel>
+            <CategoryField value={form.category} onChange={(v) => set("category", v)} />
+          </View>
+
           {/* Format */}
           <View style={styles.field}>
             <FieldLabel>Format</FieldLabel>
             <View style={styles.row}>
-              {(Object.keys(FORMATS) as BookFormat[]).map((key) => (
+              {SELECTABLE_FORMATS.map((key) => (
                 <Choice key={key} label={FORMATS[key].label} icon={FORMATS[key].icon} active={form.format === key} onPress={() => set("format", key)} style={{ flex: 1 }} />
               ))}
             </View>
@@ -361,6 +385,49 @@ function BookForm({ initial, lend }: { initial?: BookRecord; lend: boolean }) {
               </View>
             ) : null}
           </View>
+
+          {form.format === "E-book" ? (
+            <View style={styles.field}>
+              <FieldLabel>Ebook Source</FieldLabel>
+              <SelectField<EbookSourceType>
+                value={form.ebookSourceType}
+                options={EBOOK_SOURCES}
+                onChange={(v) => {
+                  set("ebookSourceType", v);
+                  setEbookSourceError(false);
+                }}
+                placeholder="Select ebook source"
+                sheetTitle="Choose ebook source"
+                label="Ebook Source"
+                invalid={ebookSourceError}
+              />
+              {ebookSourceError ? (
+                <AppText size={12} color="#D64545" style={{ marginTop: 4 }}>
+                  Select an ebook source to save this e-book.
+                </AppText>
+              ) : null}
+              {form.ebookSourceType === "app" ? (
+                <View style={{ marginTop: 12 }}>
+                  <FieldLabel optional>App Name</FieldLabel>
+                  <TextField value={form.appName} onChangeText={(v) => set("appName", v)} placeholder="e.g. Kindle, Apple Books, Google Play Books, Kobo" maxLength={500} />
+                </View>
+              ) : null}
+              {form.ebookSourceType === "website" ? (
+                <View style={{ marginTop: 12 }}>
+                  <FieldLabel optional>Reference Link</FieldLabel>
+                  <TextField
+                    value={form.websiteUrl}
+                    onChangeText={(v) => set("websiteUrl", v)}
+                    placeholder="Enter website URL"
+                    keyboardType="url"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    maxLength={500}
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
 
           <View style={styles.field}>
             <FieldLabel optional>Notes</FieldLabel>

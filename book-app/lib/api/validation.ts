@@ -1,9 +1,13 @@
+import { BOOK_CATEGORIES, EBOOK_SOURCES } from "../../features/shared/types";
 import type { BookRecord, BooklodProfile } from "../../features/shared/types";
 import { ApiError } from "./http";
 
+// "Kindle" is no longer selectable but stays valid so existing books still save.
 const FORMATS = ["Physical", "E-book", "Kindle"] as const;
 const READING = ["toread", "reading", "done"] as const;
 const OWNERSHIP = ["have", "lent", "given", "none", ""] as const;
+const CATEGORIES = [...BOOK_CATEGORIES, ""] as const;
+const EBOOK_SOURCE_TYPES = [...EBOOK_SOURCES.map((s) => s.value), ""] as const;
 export const PLAN_ID_PATTERN = /^[a-z0-9_-]{2,40}$/;
 
 const SHORT_TEXT = 500;
@@ -14,6 +18,7 @@ const MAX_IMAGE_CHARS = 400 * 1024;
 const SHORT_TEXT_FIELDS = [
   "subtitle",
   "author",
+  "ebookSourceReference",
   "ownershipDetail",
   "publisher",
   "edition",
@@ -137,6 +142,13 @@ export function parseBook(input: unknown, id: string, createdAt?: number): BookR
       format === "Physical" ? (optionalEnum(input, "ownershipStatus", OWNERSHIP) ?? "have") : "",
   };
 
+  const category = optionalEnum(input, "category", CATEGORIES);
+  if (category !== undefined) book.category = category;
+  // Ebook source fields are kept even when the format isn't E-book, so switching
+  // format back restores them.
+  const ebookSourceType = optionalEnum(input, "ebookSourceType", EBOOK_SOURCE_TYPES);
+  if (ebookSourceType !== undefined) book.ebookSourceType = ebookSourceType;
+
   for (const key of SHORT_TEXT_FIELDS) {
     const value = optionalString(input, key, SHORT_TEXT);
     if (value !== undefined) book[key] = value.trim();
@@ -159,6 +171,18 @@ export function parseBook(input: unknown, id: string, createdAt?: number): BookR
 
   if (format !== "Physical") book.ownershipDetail = "";
   book.createdAt = createdAt ?? Date.now();
+  return book;
+}
+
+/**
+ * Single-book saves (create/update) must name an ebook source for E-books.
+ * Not applied to whole-library replaces, so existing E-books without a source
+ * still round-trip.
+ */
+export function requireEbookSource(book: BookRecord): BookRecord {
+  if (book.format === "E-book" && !book.ebookSourceType) {
+    bad("\"ebookSourceType\" is required for E-books.");
+  }
   return book;
 }
 
@@ -345,4 +369,72 @@ export function parseRevenueCatWebhook(input: unknown): RevenueCatWebhookEvent {
     transactionId: matchOrNull(event.transaction_id, STORE_TRANSACTION_ID_PATTERN),
     transferUserIds,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Afterword
+// ---------------------------------------------------------------------------
+export const AFTERWORD_POST_MAX = 4000;
+export const AFTERWORD_COMMENT_MAX = 2000;
+const WORK_KEY = /^\/works\/OL\d+W$/;
+export function isUuid(value: string): boolean {
+  return UUID_PATTERN.test(value);
+}
+
+function requiredText(input: Record<string, unknown>, key: string, max: number, label: string): string {
+  const value = optionalString(input, key, max)?.trim();
+  if (!value) bad(`${label} is required.`);
+  return value;
+}
+
+export interface AfterwordBookInput {
+  key: string;
+  title: string;
+  author: string;
+  coverId: number | null;
+}
+
+export function parseAfterwordBook(input: unknown): AfterwordBookInput {
+  if (!isRecord(input)) bad("Select a book for your post.");
+  const key = optionalString(input, "key", 40) || "";
+  if (!WORK_KEY.test(key)) bad("\"book.key\" must be an Open Library work key like /works/OL123W.");
+  const title = requiredText(input, "title", SHORT_TEXT, "\"book.title\"");
+  const author = optionalString(input, "author", SHORT_TEXT)?.trim() || "";
+  const rawCover = input.coverId;
+  let coverId: number | null = null;
+  if (rawCover !== undefined && rawCover !== null) {
+    if (typeof rawCover !== "number" || !Number.isSafeInteger(rawCover) || rawCover <= 0) {
+      bad("\"book.coverId\" must be a positive integer.");
+    }
+    coverId = rawCover;
+  }
+  return { key, title, author, coverId };
+}
+
+/** POST /afterword/posts body: { body, book }. Both are required. */
+export function parseAfterwordPost(input: unknown): { body: string; book: AfterwordBookInput } {
+  if (!isRecord(input)) bad("Request body must be a JSON object.");
+  const body = requiredText(input, "body", AFTERWORD_POST_MAX, "Your thoughts");
+  return { body, book: parseAfterwordBook(input.book) };
+}
+
+/** PATCH /afterword/posts/:id body: { body }. The book can't be changed. */
+export function parseAfterwordPostPatch(input: unknown): { body: string } {
+  if (!isRecord(input)) bad("Request body must be a JSON object.");
+  return { body: requiredText(input, "body", AFTERWORD_POST_MAX, "Your thoughts") };
+}
+
+/** Comment or reply body: { body, parentId? }. parentId makes it a reply. */
+export function parseAfterwordComment(input: unknown): { body: string; parentId: string | null } {
+  if (!isRecord(input)) bad("Request body must be a JSON object.");
+  const body = requiredText(input, "body", AFTERWORD_COMMENT_MAX, "Your comment");
+  const parentId = input.parentId;
+  if (parentId === undefined || parentId === null || parentId === "") return { body, parentId: null };
+  if (typeof parentId !== "string" || !isUuid(parentId)) bad("\"parentId\" must be a comment id.");
+  return { body, parentId };
+}
+
+export function parseAfterwordCommentPatch(input: unknown): { body: string } {
+  if (!isRecord(input)) bad("Request body must be a JSON object.");
+  return { body: requiredText(input, "body", AFTERWORD_COMMENT_MAX, "Your comment") };
 }

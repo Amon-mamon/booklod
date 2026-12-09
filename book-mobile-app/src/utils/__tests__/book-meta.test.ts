@@ -32,7 +32,8 @@ describe("filterBooks", () => {
     expect(filterBooks(books, "clarke", "All", "All").map((b) => b.id)).toEqual(["2"]);
     expect(filterBooks(books, "", "Reading", "All").map((b) => b.id)).toEqual(["2"]);
     expect(filterBooks(books, "", "All", "Lent Out").map((b) => b.id)).toEqual(["1"]);
-    expect(filterBooks(books, "", "All", "All", "Kindle").map((b) => b.id)).toEqual(["2"]);
+    // Legacy "Kindle" books filter as E-books.
+    expect(filterBooks(books, "", "All", "All", "E-book").map((b) => b.id)).toContain("2");
     expect(filterBooks(books, "", "All", "All", "Physical").map((b) => b.id)).toEqual(["1", "3"]);
     expect(filterBooks([{ id: "4", title: "No format" }], "", "All", "All", "Physical").map((b) => b.id)).toEqual(["4"]);
     expect(filterBooks(books, "", "All", "Have It").map((b) => b.id)).toEqual(["3"]);

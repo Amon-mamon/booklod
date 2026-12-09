@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Linking, ScrollView, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { BookX, Pencil } from "lucide-react-native";
 import { errorMessage } from "@/api/client";
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Banner, Card, EmptyState, LoadingView } from "@/components/ui/primitives";
 import { C } from "@/theme";
 import { fmtDate } from "@/utils/dates";
-import { FORMATS, OWNERSHIP, READING, statusColor } from "@/utils/book-meta";
+import { displayFormat, ebookSourceLabel, ebookSourceOf, FORMATS, OWNERSHIP, READING, statusColor } from "@/utils/book-meta";
 import { ReadOnlyNotice } from "@/features/billing/components/UpgradePrompt";
 import { useProfile } from "@/features/profile/hooks/useProfile";
 import { BookCover } from "../components/BookCover";
@@ -38,6 +38,9 @@ export function BookDetailScreen() {
   const { color } = statusColor(book);
   const ownership = book.format === "Physical" && book.ownershipStatus ? OWNERSHIP[book.ownershipStatus] : null;
   const canLend = book.format === "Physical" && book.ownershipStatus === "have";
+  const ebookSource = displayFormat(book.format) === "E-book" ? ebookSourceOf(book) : "";
+  const ebookReference = ebookSource === "app" || ebookSource === "website" ? book.ebookSourceReference?.trim() || "" : "";
+  const referenceIsLink = /^https?:\/\//i.test(ebookReference);
   const hasEdition = Boolean(
     book.publisher || book.edition || book.editionFormat || book.pubDate || book.isbn13 || book.isbn10 || book.isbn || book.pageCount || book.language || book.description,
   );
@@ -59,7 +62,7 @@ export function BookDetailScreen() {
         ) : null}
         {book.author || book.format ? (
           <AppText color={C.muted} style={styles.center}>
-            {[book.author, book.format ? FORMATS[book.format]?.label : ""].filter(Boolean).join(" · ")}
+            {[book.author, book.format ? FORMATS[displayFormat(book.format)!]?.label : ""].filter(Boolean).join(" · ")}
           </AppText>
         ) : null}
 
@@ -79,6 +82,24 @@ export function BookDetailScreen() {
         {readOnly && profile ? <ReadOnlyNotice profile={profile} compact /> : null}
 
         <Card style={styles.section}>
+          {book.category ? <InfoLine label="Category" value={book.category} /> : null}
+          {ebookSource ? <InfoLine label="Ebook Source" value={ebookSourceLabel(ebookSource)} /> : null}
+          {ebookReference && ebookSource === "app" ? <InfoLine label="App Name" value={ebookReference} /> : null}
+          {ebookReference && ebookSource === "website" ? (
+            <View style={styles.infoLine}>
+              <AppText color={C.muted}>Reference Link</AppText>
+              <AppText
+                weight="medium"
+                color={C.navy}
+                numberOfLines={1}
+                style={{ flexShrink: 1, textAlign: "right", textDecorationLine: referenceIsLink ? "underline" : "none" }}
+                onPress={referenceIsLink ? () => Linking.openURL(ebookReference).catch(() => {}) : undefined}
+                accessibilityRole={referenceIsLink ? "link" : undefined}
+              >
+                {ebookReference}
+              </AppText>
+            </View>
+          ) : null}
           <InfoLine label="Status" value={READING[book.readingStatus || "toread"].label} valueColor={color} />
           {book.startDate ? <InfoLine label="Started" value={fmtDate(book.startDate)} /> : null}
           {book.endDate ? <InfoLine label="Finished" value={fmtDate(book.endDate)} /> : null}

@@ -1,7 +1,7 @@
 "use client";
 import { Pencil, ArrowLeft, Book } from "lucide-react";
 import { C } from "../../../app/components/theme";
-import { FORMATS, OWNERSHIP, READING, fmtDate, statusColor } from "../../shared/shared";
+import { FORMATS, OWNERSHIP, READING, displayFormat, ebookSourceLabel, ebookSourceOf, fmtDate, statusColor } from "../../shared/shared";
 import { ReadOnlyBanner } from "../../shared/components/PlanNotices";
 import type { BookRecord } from "../../shared/types";
 
@@ -21,13 +21,17 @@ interface BookDetailProps {
 }
 
 export function BookDetail({ book, onBack, onEdit, onQuickLend, readOnly = false, retentionEndsAt }: BookDetailProps) {
-  const FormatIcon = (book.format && FORMATS[book.format]?.icon) || Book;
+  const FormatIcon = FORMATS[displayFormat(book.format) || "Physical"]?.icon || Book;
   const { color, tint } = statusColor(book);
   const ownership =
     book.format === "Physical" && book.ownershipStatus
       ? OWNERSHIP[book.ownershipStatus]
       : null;
   const canLendIt = book.format === "Physical" && book.ownershipStatus === "have";
+  const isEbook = displayFormat(book.format) === "E-book";
+  const ebookSource = isEbook ? ebookSourceOf(book) : "";
+  const ebookReference =
+    ebookSource === "app" || ebookSource === "website" ? book.ebookSourceReference?.trim() || "" : "";
 
   return (
     <div className="max-w-xl mx-auto pb-10">
@@ -57,7 +61,7 @@ export function BookDetail({ book, onBack, onEdit, onQuickLend, readOnly = false
         <p className="text-sm mt-0.5 text-center" style={{ color: C.muted }}>
           {book.author}
           {book.author ? " · " : ""}
-          {book.format ? FORMATS[book.format]?.label : ""}
+          {book.format ? FORMATS[displayFormat(book.format)!]?.label : ""}
         </p>
       )}
 
@@ -85,6 +89,27 @@ export function BookDetail({ book, onBack, onEdit, onQuickLend, readOnly = false
       )}
 
       <div className="rounded-xl bg-white p-3.5 flex flex-col gap-2.5 text-sm mb-4" style={{ border: `1px solid ${C.tan}` }}>
+        {book.category && <InfoLine label="Category" value={book.category} />}
+        {ebookSource && <InfoLine label="Ebook Source" value={ebookSourceLabel(ebookSource)} />}
+        {ebookReference && ebookSource === "app" && <InfoLine label="App Name" value={ebookReference} />}
+        {ebookReference && ebookSource === "website" && (
+          <div className="flex items-center justify-between gap-3">
+            <span className="shrink-0" style={{ color: C.muted }}>Reference Link</span>
+            {/^https?:\/\//i.test(ebookReference) ? (
+              <a
+                href={ebookReference}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="truncate underline"
+                style={{ color: C.navy, fontWeight: 500 }}
+              >
+                {ebookReference}
+              </a>
+            ) : (
+              <span className="truncate" style={{ color: C.navy, fontWeight: 500 }}>{ebookReference}</span>
+            )}
+          </div>
+        )}
         <InfoLine
           label="Status"
           value={READING[book.readingStatus || "toread"].label}

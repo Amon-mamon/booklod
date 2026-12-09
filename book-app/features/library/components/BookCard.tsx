@@ -1,7 +1,7 @@
 "use client";
 import { Book } from "lucide-react";
 import { C } from "../../../app/components/theme";
-import { FORMATS, statusColor } from "../../shared/shared";
+import { displayFormat, FORMATS, statusColor } from "../../shared/shared";
 import { Pill } from "../../../app/components/ui/Pill";
 import type { BookRecord } from "../../shared/types";
 
@@ -30,7 +30,7 @@ export function cardStatusText(book: BookRecord): string {
 
 
 export function BookCard({ book, onClick }: BookCardProps) {
-  const FormatIcon = (book.format && FORMATS[book.format]?.icon) || Book;
+  const FormatIcon = FORMATS[displayFormat(book.format) || "Physical"]?.icon || Book;
   const { color, tint } = statusColor(book);
 
   return (
@@ -63,7 +63,7 @@ export function BookCard({ book, onClick }: BookCardProps) {
             {cardStatusText(book)}
           </Pill>
           <span className="text-[11px] flex items-center gap-1" style={{ color: "#B0AA9C" }}>
-            <FormatIcon size={11} /> {book.format ? FORMATS[book.format]?.label : ""}
+            <FormatIcon size={11} /> {book.format ? FORMATS[displayFormat(book.format)!]?.label : ""}
           </span>
         </div>
       </div>

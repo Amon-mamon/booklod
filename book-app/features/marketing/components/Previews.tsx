@@ -30,7 +30,7 @@ export const SAMPLE_BOOKS: BookRecord[] = [
     startDate: "2026-08-01", endDate: "2026-08-15", lastPageRead: "", review: "", notes: "",
   },
   {
-    id: "s4", title: "Circe", author: "Madeline Miller", format: "Kindle",
+    id: "s4", title: "Circe", author: "Madeline Miller", format: "E-book", ebookSourceType: "kindle",
     ownershipStatus: "", ownershipDetail: "", readingStatus: "done",
     startDate: "2026-07-20", endDate: "2026-07-30", lastPageRead: "", review: "", notes: "",
   },

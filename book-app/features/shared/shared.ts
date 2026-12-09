@@ -2,7 +2,8 @@
 import { useEffect } from "react";
 import { MapPin, Users, Gift, Archive, Book, Tablet, BookMarked } from "lucide-react";
 import { C } from "../../app/components/theme";
-import type { BookFormat, BookRecord, OwnershipStatus, ReadingStatus } from "./types";
+import { EBOOK_SOURCES } from "./types";
+import type { BookFormat, BookRecord, EbookSourceType, OwnershipStatus, ReadingStatus } from "./types";
 import type { LucideIcon } from "lucide-react";
 
 export const DEFAULT_NOTIFICATIONS = {
@@ -48,6 +49,20 @@ export const FORMATS: Record<BookFormat, { icon: LucideIcon; label: string }> = 
   "E-book": { icon: Tablet, label: "E-book" },
   Kindle: { icon: BookMarked, label: "Kindle" },
 };
+
+/** "Kindle" is a legacy stored format: it displays and filters as an E-book. */
+export function displayFormat(format?: BookFormat): BookFormat | undefined {
+  return format === "Kindle" ? "E-book" : format;
+}
+
+/** The book's ebook source, treating legacy "Kindle" books as source "kindle". */
+export function ebookSourceOf(book: Pick<BookRecord, "format" | "ebookSourceType">): EbookSourceType | "" {
+  return book.ebookSourceType || (book.format === "Kindle" ? "kindle" : "");
+}
+
+export function ebookSourceLabel(type?: EbookSourceType | ""): string {
+  return EBOOK_SOURCES.find((s) => s.value === type)?.label || "";
+}
 
 export function uid() {
   return "b_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);

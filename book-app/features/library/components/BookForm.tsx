@@ -2,13 +2,15 @@
 import { useState, useEffect, useRef } from "react";
 import { Trash2, ArrowLeft, ChevronDown, ChevronUp, Loader2, Image as ImageIcon, Camera } from "lucide-react";
 import { C } from "../../../app/components/theme";
-import { compressImageFile, compressImageFromUrl, scoreBookDoc, splitIsbns, todayISO, uid } from "../../shared/shared";
+import { compressImageFile, compressImageFromUrl, ebookSourceOf, scoreBookDoc, splitIsbns, todayISO, uid } from "../../shared/shared";
 import { FieldLabel } from "../../../app/components/ui/FieldLabel";
 import { inputClass, inputStyle } from "../../../app/components/ui/formStyles";
-import type { BookFormat, BookRecord, OwnershipStatus, ReadingStatus } from "../../shared/types";
+import { BOOK_CATEGORIES } from "../../shared/types";
+import type { BookCategory, BookFormat, EbookSourceType, BookRecord, OwnershipStatus, ReadingStatus } from "../../shared/types";
 import type { OpenLibrarySearchDoc } from "../../shared/shared";
 import { BookLookupFields } from "./BookLookupFields";
 import { BookStatusFields } from "./BookStatusFields";
+import { EbookSourceFields } from "./EbookSourceFields";
 import type { BookEdition, BookSearchState } from "../types";
 
 interface BookFormProps {
@@ -37,7 +39,21 @@ export function BookForm({
   const [title, setTitle] = useState(initial?.title || "");
   const [subtitle, setSubtitle] = useState(initial?.subtitle || "");
   const [author, setAuthor] = useState(initial?.author || "");
-  const [format, setFormat] = useState<BookFormat>(initial?.format || "Physical");
+  const [category, setCategory] = useState<BookCategory | "">(
+    initial?.category && (BOOK_CATEGORIES as readonly string[]).includes(initial.category) ? initial.category : ""
+  );
+  // Legacy "Kindle" books open as an E-book whose source is Kindle.
+  const [format, setFormat] = useState<BookFormat>(
+    initial?.format === "Kindle" ? "E-book" : initial?.format || "Physical"
+  );
+  const [ebookSourceType, setEbookSourceType] = useState<EbookSourceType | "">(initial ? ebookSourceOf(initial) : "");
+  // App name and website URL share one stored field; keep both while editing so
+  // switching between App and Website URL never loses what was typed.
+  const [appName, setAppName] = useState(initial?.ebookSourceType === "app" ? initial.ebookSourceReference || "" : "");
+  const [websiteUrl, setWebsiteUrl] = useState(
+    initial?.ebookSourceType === "website" ? initial.ebookSourceReference || "" : ""
+  );
+  const [ebookSourceError, setEbookSourceError] = useState(false);
   const [ownershipStatus, setOwnershipStatus] = useState<OwnershipStatus>(initial?.ownershipStatus || "have");
   const [ownershipDetail, setOwnershipDetail] = useState(initial?.ownershipDetail || "");
   const [readingStatus, setReadingStatus] = useState<ReadingStatus>(initial?.readingStatus || "toread");
@@ -237,12 +253,22 @@ export function BookForm({
       setTitleError(true);
       return;
     }
+    if (format === "E-book" && !ebookSourceType) {
+      setEbookSourceError(true);
+      showToast("Select an ebook source to save this e-book.", "error");
+      return;
+    }
     const book: BookRecord = {
       id: initial?.id || uid(),
       title: title.trim(),
       subtitle: subtitle.trim(),
       author: author.trim(),
+      category,
       format,
+      // Kept even when the format isn't E-book, so switching back restores them.
+      ebookSourceType,
+      ebookSourceReference:
+        ebookSourceType === "app" ? appName.trim() : ebookSourceType === "website" ? websiteUrl.trim() : "",
       ownershipStatus: format === "Physical" ? ownershipStatus : "",
       ownershipDetail: format === "Physical" ? ownershipDetail.trim() : "",
       readingStatus,
@@ -381,6 +407,43 @@ export function BookForm({
         />
       </div>
 
+      <div className="mb-4">
+        <div className="flex items-center justify-between">
+          <FieldLabel optional>Category</FieldLabel>
+          {category && (
+            <button
+              type="button"
+              onClick={() => setCategory("")}
+              className="text-xs mb-1"
+              style={{ color: C.muted }}
+            >
+              Clear
+            </button>
+          )}
+        </div>
+        <div className="relative">
+          <select
+            aria-label="Category"
+            className={`${inputClass} appearance-none pr-9 cursor-pointer`}
+            style={{ ...inputStyle, color: category ? C.navy : C.muted }}
+            value={category}
+            onChange={(e) => setCategory(e.target.value as BookCategory | "")}
+          >
+            <option value="">Select a category</option>
+            {BOOK_CATEGORIES.map((c) => (
+              <option key={c} value={c} style={{ color: C.navy }}>
+                {c}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            size={16}
+            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
+            style={{ color: C.muted }}
+          />
+        </div>
+      </div>
+
       <BookStatusFields
         format={format}
         ownershipStatus={ownershipStatus}
@@ -403,6 +466,22 @@ export function BookForm({
         onLastPageReadChange={setLastPageRead}
         onReviewChange={setReview}
         onNotesChange={setNotes}
+        beforeNotes={
+          format === "E-book" && (
+            <EbookSourceFields
+              sourceType={ebookSourceType}
+              appName={appName}
+              websiteUrl={websiteUrl}
+              error={ebookSourceError}
+              onSourceTypeChange={(value) => {
+                setEbookSourceType(value);
+                setEbookSourceError(false);
+              }}
+              onAppNameChange={setAppName}
+              onWebsiteUrlChange={setWebsiteUrl}
+            />
+          )
+        }
       />
 
       {/* Edition details */}
