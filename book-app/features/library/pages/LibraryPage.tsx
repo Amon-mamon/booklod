@@ -86,21 +86,43 @@ export function Library({ books, profile, onOpen }: LibraryProps) {
 
   return (
     <div className="max-w-xl mx-auto pb-6">
-      {profile.readOnly && <ReadOnlyBanner retentionEndsAt={profile.retentionEndsAt} className="mb-3" />}
-      <p className="text-xs mb-2 flex items-center gap-2" style={{ color: C.muted }}>
+      {profile.readOnly && (
+        <ReadOnlyBanner
+          retentionEndsAt={profile.retentionEndsAt}
+          className="mb-3"
+        />
+      )}
+      <p
+        className="text-xs mb-2 flex items-center gap-2"
+        style={{ color: C.muted }}
+      >
         <span>
-          <span className="font-semibold" style={{ color: C.navy }}>{books.length}</span>
-          {typeof profile.bookLimit === "number" ? ` / ${profile.bookLimit}` : ""} books
+          <span className="font-semibold" style={{ color: C.navy }}>
+            {books.length}
+          </span>
+          {typeof profile.bookLimit === "number"
+            ? ` / ${profile.bookLimit}`
+            : ""}{" "}
+          books
         </span>
         {full && (
-          <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: C.orangeT, color: C.navy }}>
-            {profile.plan === "premium" ? "Library full. Add slots in the Booklod app" : "Library full. Upgrade in the Booklod app"}
+          <span
+            className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+            style={{ background: C.orangeT, color: C.navy }}
+          >
+            {profile.plan === "premium"
+              ? "Library full. Add slots in the Booklod app"
+              : "Library full. Upgrade in the Booklod app"}
           </span>
         )}
       </p>
       <div className="flex gap-2 mb-3">
         <div className="relative flex-1">
-          <Search size={16} className="absolute left-3 top-3" style={{ color: "#9A958D" }} />
+          <Search
+            size={16}
+            className="absolute left-3 top-3"
+            style={{ color: "#9A958D" }}
+          />
           <input
             className="w-full rounded-xl pl-9 pr-3 py-2.5 text-sm outline-none bg-white"
             style={{ border: `1px solid ${C.tan}`, color: C.navy }}
@@ -143,9 +165,12 @@ export function Library({ books, profile, onOpen }: LibraryProps) {
         className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${filtersOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
       >
         <div className="overflow-hidden">
-          <div className="mb-3 rounded-2xl bg-white p-3" style={{ border: `1px solid ${C.tan}` }}>
+          <div className="mb-3 rounded-2xl p-3">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: C.muted }}>
+              <span
+                className="text-xs font-semibold uppercase tracking-wide"
+                style={{ color: C.muted }}
+              >
                 Filter by
               </span>
               {filtering && (
@@ -164,7 +189,10 @@ export function Library({ books, profile, onOpen }: LibraryProps) {
                 const disabled = row.disabled ?? false;
                 return (
                   <label key={row.label} className="block min-w-0">
-                    <span className="mb-1 block text-xs font-medium" style={{ color: C.navy }}>
+                    <span
+                      className="mb-1 block text-xs font-medium"
+                      style={{ color: C.navy }}
+                    >
                       {row.label}
                     </span>
                     <span className="relative block">
@@ -211,17 +239,29 @@ export function Library({ books, profile, onOpen }: LibraryProps) {
           <EmptyState
             icon={LibraryIcon}
             title="Your shelf is empty"
-            subtitle={profile.readOnly ? "Your library is read-only, so books can't be added." : "Tap + to log the first one."}
+            subtitle={
+              profile.readOnly
+                ? "Your library is read-only, so books can't be added."
+                : "Tap + to log the first one."
+            }
           />
         ) : (
           <div>
-            <EmptyState icon={Search} title="No books match" subtitle="Try a different search or filter." />
+            <EmptyState
+              icon={Search}
+              title="No books match"
+              subtitle="Try a different search or filter."
+            />
             {filtering && (
               <div className="-mt-2 flex justify-center">
                 <button
                   onClick={clearFilters}
                   className="rounded-xl px-4 py-2.5 text-sm font-semibold"
-                  style={{ color: C.navy, border: `1px solid ${C.tan}`, background: "white" }}
+                  style={{
+                    color: C.navy,
+                    border: `1px solid ${C.tan}`,
+                    background: "white",
+                  }}
                 >
                   Clear filters
                 </button>
