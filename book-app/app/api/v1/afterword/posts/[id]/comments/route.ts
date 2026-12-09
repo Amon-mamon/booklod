@@ -1,5 +1,6 @@
 import { createServiceClient, requireUserForWrite } from "../../../../../../../lib/api/auth";
 import { handler, json, options, readJson } from "../../../../../../../lib/api/http";
+import { RATE_LIMITS, rateLimit } from "../../../../../../../lib/api/rate-limit";
 import { createComment } from "../../../../../../../lib/api/services/afterword";
 import { parseAfterwordComment } from "../../../../../../../lib/api/validation";
 
@@ -15,5 +16,6 @@ export const POST = handler(async (request: Request, context: Context) => {
   const { id } = await context.params;
   const { user } = await requireUserForWrite(request);
   const input = parseAfterwordComment(await readJson(request));
+  await rateLimit(RATE_LIMITS.afterword, user.id);
   return json({ comment: await createComment(createServiceClient(), user.id, id, input) }, 201);
 });

@@ -43,6 +43,8 @@ export const RATE_LIMITS = {
   webhook: { name: "webhook", limit: 300, windowMs: 60_000 },
   /** GET /recap/slides/*, per user: drawing an image is the most expensive thing the API does. */
   recapSlide: { name: "recap-slide", limit: 40, windowMs: 60_000 },
+  /** Creating Afterword posts and comments/replies (one shared bucket), per user, on top of the write limit. */
+  afterword: { name: "afterword", limit: 20, windowMs: 10 * 60_000 },
   /** POST /reports, per user, on top of the write limit. */
   report: { name: "report", limit: 5, windowMs: 60 * 60_000 },
 } satisfies Record<string, RateLimitRule>;

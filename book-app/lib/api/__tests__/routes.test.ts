@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Minimal in-memory stand-in for the Supabase client used by the API.
 const FREE_PLAN = {
@@ -125,7 +125,7 @@ beforeEach(() => {
   vi.unstubAllGlobals();
   state.rpcCalls = [];
   state.rateLimitResult = { data: 0, error: null };
-  delete process.env.SUPABASE_SERVICE_ROLE_KEY_DEV;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   resetRateLimits();
 });
 
@@ -143,6 +143,7 @@ describe("API routes", () => {
     expect(res.status).toBe(200);
     expect(body.profile).toMatchObject({
       name: "reader",
+      namePromptDone: false,
       plan: "free",
       planName: "Free",
       bookLimit: 5,
@@ -166,7 +167,7 @@ describe("API routes", () => {
   });
 
   it("uses the shared rate limit when configured, and memory if the database call fails", async () => {
-    process.env.SUPABASE_SERVICE_ROLE_KEY_DEV = "service";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
     const patch = () => patchMe(req("/api/v1/me", { method: "PATCH", body: JSON.stringify({ name: "Ana" }) }));
 
     state.rateLimitResult = { data: 12, error: null };
@@ -182,7 +183,7 @@ describe("API routes", () => {
   });
 
   it("supports the full book lifecycle", async () => {
-    process.env.SUPABASE_SERVICE_ROLE_KEY_DEV = "service";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
     const created = await addBook(req("/api/v1/library/books", { method: "POST", body: JSON.stringify({ book: { title: "Dune" } }) }));
     expect(created.status).toBe(201);
     const { book } = await created.json();
@@ -237,7 +238,7 @@ describe("API routes", () => {
   });
 
   it("blocks every library write in Read-Only Mode with read_only", async () => {
-    process.env.SUPABASE_SERVICE_ROLE_KEY_DEV = "service";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
     state.library = { books: [{ id: "b_1", title: "Kept" }], revision: 1 };
     state.plan = { ...EXPIRED_PLAN };
 
@@ -262,7 +263,7 @@ describe("API routes", () => {
   });
 
   it("blocks growth past the plan limit with book_limit_reached, but still allows edits and deletes", async () => {
-    process.env.SUPABASE_SERVICE_ROLE_KEY_DEV = "service";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
     const books = Array.from({ length: 6 }, (_, i) => ({ id: `b_${i}`, title: `T${i}` }));
     state.library = { books, revision: 1 }; // over the Free limit of 5 (e.g. after a refund)
 
@@ -302,6 +303,110 @@ describe("API routes", () => {
   });
 });
 
+describe("display names (GET/PATCH /me)", () => {
+  const patch = (body: unknown) => patchMe(req("/api/v1/me", { method: "PATCH", body: JSON.stringify(body) }));
+  const googleUser = {
+    id: "user-1",
+    email: "jane.doe@example.com",
+    user_metadata: { full_name: "  Jane Doe ", avatar_url: "https://lh3.googleusercontent.com/a" },
+    app_metadata: { provider: "google" },
+  };
+  const emailUser = state.user;
+  afterEach(() => {
+    state.user = emailUser;
+  });
+
+  it("defaults to the Google full name, never the full email", async () => {
+    state.user = googleUser;
+    const { profile } = await (await getMe(req("/api/v1/me"))).json();
+    expect(profile).toMatchObject({ name: "Jane Doe", avatarInitial: "J", provider: "Google", namePromptDone: false });
+    expect(state.profile).toMatchObject({ name: "Jane Doe", namePromptDone: false });
+  });
+
+  it("defaults to the email prefix without an OAuth name, and never to an email-like OAuth name", async () => {
+    state.user = { ...googleUser, email: "jane.doe@example.com", user_metadata: { full_name: "jane.doe@example.com" } };
+    const { profile } = await (await getMe(req("/api/v1/me"))).json();
+    expect(profile.name).toBe("jane.doe");
+    expect(profile.name).not.toContain("@");
+    expect(profile.namePromptDone).toBe(false);
+  });
+
+  it("doesn't default to a name that breaks the name rules", async () => {
+    state.user = { ...googleUser, email: "a@example.com", user_metadata: { full_name: "\u202Eevil" } };
+    const { profile } = await (await getMe(req("/api/v1/me"))).json();
+    expect(profile.name).toBe("");
+    state.profile = null;
+    state.user = { ...googleUser, email: `${"x".repeat(60)}@example.com`, user_metadata: { full_name: "y".repeat(60) } };
+    const { profile: long } = await (await getMe(req("/api/v1/me"))).json();
+    expect(long.name).toBe("x".repeat(40));
+  });
+
+  it("treats existing profiles without the flag (or with a non-boolean one) as not done", async () => {
+    state.profile = { name: "Old Name", email: "reader@example.com" };
+    expect((await (await getMe(req("/api/v1/me"))).json()).profile.namePromptDone).toBe(false);
+    state.profile = { name: "Old Name", namePromptDone: "true" };
+    expect((await (await getMe(req("/api/v1/me"))).json()).profile.namePromptDone).toBe(false);
+  });
+
+  it("a valid name is trimmed, saved and marks the name screen done", async () => {
+    const res = await patch({ name: "  Ana María  " });
+    expect(res.status).toBe(200);
+    expect((await res.json()).profile).toMatchObject({ name: "Ana María", avatarInitial: "A", namePromptDone: true });
+    expect(state.profile).toMatchObject({ name: "Ana María", namePromptDone: true });
+  });
+
+  it("skip for now sets only the flag", async () => {
+    const res = await patch({ namePromptDone: true });
+    expect(res.status).toBe(200);
+    expect((await res.json()).profile).toMatchObject({ name: "reader", namePromptDone: true });
+    expect(state.profile).toMatchObject({ namePromptDone: true });
+  });
+
+  it("never resets the flag once it is true", async () => {
+    state.profile = { name: "Ana", namePromptDone: true };
+    const res = await patch({ notifications: { productUpdates: true } });
+    expect((await res.json()).profile.namePromptDone).toBe(true);
+  });
+
+  it("rejects namePromptDone other than true", async () => {
+    for (const value of [false, "true", 1, null, {}]) {
+      const res = await patch({ namePromptDone: value });
+      expect(res.status, JSON.stringify(value)).toBe(400);
+      expect((await res.json()).error.code).toBe("bad_request");
+    }
+    expect(state.profile).toBeNull();
+  });
+
+  it("rejects invalid names with a clear message and saves nothing", async () => {
+    const cases: [unknown, RegExp][] = [
+      ["A", /2-40 characters/],
+      ["   ", /2-40 characters/],
+      ["", /2-40 characters/],
+      ["x".repeat(41), /2-40 characters/],
+      ["x".repeat(500), /2-40 characters/],
+      ["jane@example.com", /@/],
+      ["Ana\u0000Bot", /aren't allowed/],
+      ["Ana\nBot", /aren't allowed/],
+      ["Ana\u202Etob", /aren't allowed/],
+      [42, /must be a string/],
+    ];
+    for (const [name, message] of cases) {
+      const res = await patch({ name });
+      expect(res.status, String(name)).toBe(400);
+      const { error } = await res.json();
+      expect(error.code).toBe("bad_request");
+      expect(error.message).toMatch(message);
+    }
+    expect(state.profile).toBeNull();
+  });
+
+  it("accepts 2 and 40 characters, counting emoji as one", async () => {
+    expect((await patch({ name: "Al" })).status).toBe(200);
+    expect((await patch({ name: "x".repeat(40) })).status).toBe(200);
+    expect((await patch({ name: "📚".repeat(40) })).status).toBe(200);
+  });
+});
+
 describe("billing routes", () => {
   const USER = "0f8fad5b-d9cb-469f-a165-70867728950e";
   const WEBHOOK_SECRET = "Bearer whsec-test-value";
@@ -320,7 +425,7 @@ describe("billing routes", () => {
   }
 
   beforeEach(() => {
-    process.env.SUPABASE_SERVICE_ROLE_KEY_DEV = "service";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
     process.env.REVENUECAT_SECRET_API_KEY = "sk_test";
     process.env.REVENUECAT_WEBHOOK_AUTH = WEBHOOK_SECRET;
   });
@@ -470,12 +575,12 @@ describe("billing routes", () => {
   });
 
   it("account deletion needs the service role and then deletes the RevenueCat customer best-effort", async () => {
-    delete process.env.SUPABASE_SERVICE_ROLE_KEY_DEV;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     const misconfigured = await deleteMe(req("/api/v1/me", { method: "DELETE" }));
     expect(misconfigured.status).toBe(500);
     expect((await misconfigured.json()).error.code).toBe("server_misconfigured");
 
-    process.env.SUPABASE_SERVICE_ROLE_KEY_DEV = "service";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
     const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const fetchMock = vi.fn(async () => new Response("{}", { status: 500 }));
     vi.stubGlobal("fetch", fetchMock);

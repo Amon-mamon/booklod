@@ -33,6 +33,8 @@ export interface ProfilePatch {
   name?: string;
   photoUrl?: string;
   notifications?: Partial<BooklodProfile["notifications"]>;
+  /** Only ever sent as true ("Skip for now" on the name step). */
+  namePromptDone?: true;
 }
 
 export interface MeResponse {
@@ -55,6 +57,7 @@ export async function updateMyProfile(patch: ProfilePatch): Promise<BooklodProfi
   if (patch.name !== undefined) body.name = patch.name;
   if (patch.photoUrl !== undefined) body.photoUrl = patch.photoUrl;
   if (patch.notifications !== undefined) body.notifications = patch.notifications;
+  if (patch.namePromptDone === true) body.namePromptDone = true;
   const res = await apiFetch<{ profile: BooklodProfile }>("/api/v1/me", {
     method: "PATCH",
     body: JSON.stringify(body),
@@ -148,7 +151,7 @@ export async function loadSharedShelf(code: string): Promise<unknown> {
 
 /**
  * Permanently removes the account. Goes through the API so the server can
- * also delete the Supabase auth user (needs SUPABASE_SERVICE_ROLE_KEY_DEV).
+ * also delete the Supabase auth user (needs SUPABASE_SERVICE_ROLE_KEY).
  * This does not cancel an App Store / Google Play subscription.
  */
 export async function deleteAccount(): Promise<void> {

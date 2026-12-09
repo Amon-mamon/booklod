@@ -8,7 +8,7 @@ import type {
   AfterwordThread,
 } from "../../../features/shared/types";
 import { ApiError, fromDatabaseError } from "../http";
-import { isUuid, type AfterwordBookInput } from "../validation";
+import { displayNameError, isUuid, type AfterwordBookInput } from "../validation";
 
 // Every query here runs with the service-role client (RLS does not apply), so
 // each write is scoped by user id by hand. See supabase/migrations/20261209000001_afterword.sql.
@@ -18,7 +18,8 @@ const MAX_COMMENTS = 1000;
 const POST_COLUMNS =
   "id, user_id, body, book_key, book_title, book_author, book_cover_id, created_at, updated_at, afterword_comments(count)";
 const COMMENT_COLUMNS = "id, post_id, parent_id, user_id, body, created_at, updated_at";
-const FALLBACK_NAME = "A Booklod reader";
+/** Only for an empty name. */
+const FALLBACK_NAME = "Reader";
 
 interface PostRow {
   id: string;
@@ -68,9 +69,11 @@ async function loadAuthors(db: SupabaseClient, userIds: string[]): Promise<Map<s
     .in("id", ids);
   if (error) throw fromDatabaseError(error, "Unable to load Afterword.");
   for (const row of (data || []) as { id: string; name: string | null; photo: string | null }[]) {
+    // Profiles can be written outside PATCH /me, so check the name rules on read too.
+    const name = row.name?.trim() || "";
     authors.set(row.id, {
       id: row.id,
-      name: row.name?.trim().slice(0, 100) || FALLBACK_NAME,
+      name: name && !displayNameError(name) ? name : FALLBACK_NAME,
       photoUrl: avatarUrl(row.id, row.photo || ""),
     });
   }

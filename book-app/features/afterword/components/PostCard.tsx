@@ -2,7 +2,7 @@
 import { MessageCircle } from "lucide-react";
 import { C } from "../../../app/components/theme";
 import type { AfterwordPost } from "../../shared/types";
-import { commentLabel, timeAgo, wasEdited } from "../utils";
+import { commentLabel, fullDateTime, timeAgo, wasEdited } from "../utils";
 import { Avatar } from "./Avatar";
 import { BookChip } from "./BookChip";
 import { OwnerMenu } from "./OwnerMenu";
@@ -31,7 +31,11 @@ export function PostCard({ post, onOpen, onEdit, onDelete, clamp }: PostCardProp
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold truncate" style={{ color: C.navy }}>{post.author.name}</p>
           <p className="text-xs" style={{ color: "#9A958D" }}>
-            <time dateTime={post.createdAt} title={new Date(post.createdAt).toLocaleString()}>{timeAgo(post.createdAt)}</time>
+            <time dateTime={post.createdAt} title={fullDateTime(post.createdAt)}>
+              {timeAgo(post.createdAt)}
+              {/* The post's own page also spells out the date and time. */}
+              {!onOpen && ` · ${fullDateTime(post.createdAt)}`}
+            </time>
             {wasEdited(post) ? " · edited" : ""}
           </p>
         </div>

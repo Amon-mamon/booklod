@@ -28,7 +28,7 @@ export interface BookEditionResult {
 
 const OPEN_LIBRARY = "https://openlibrary.org";
 // Open Library asks API clients to identify themselves with a User-Agent.
-const OPEN_LIBRARY_HEADERS = { Accept: "application/json", "User-Agent": "Booklod/1.0 (book tracking app)" };
+const OPEN_LIBRARY_HEADERS = { Accept: "application/json", "User-Agent": "Booklod/1.0 (https://booklod.com; booklod.app@gmail.com)" };
 const SEARCH_FIELDS =
   "key,title,subtitle,author_name,first_publish_year,publisher,isbn,cover_i,language,edition_count,number_of_pages_median";
 

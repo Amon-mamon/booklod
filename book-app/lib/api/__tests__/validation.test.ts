@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../http";
-import { parseBook, parseLibraryReplace, parseProfilePatch, parseYear, requireEbookSource } from "../validation";
+import { displayNameError, parseBook, parseLibraryReplace, parseProfilePatch, parseYear, requireEbookSource } from "../validation";
 
 describe("parseBook", () => {
   it("keeps known fields and applies defaults", () => {
@@ -76,6 +76,41 @@ describe("parseProfilePatch", () => {
     expect(() => parseProfilePatch({ shareCode: "X" })).toThrow(/Nothing to update/);
     expect(() => parseProfilePatch({ plan: "Gold Plan!" })).toThrow(/plan/);
     expect(() => parseProfilePatch({ plan: "premium" })).toThrow(/Plans are purchased in the Booklod app/);
+  });
+
+  it("accepts namePromptDone only as true, alone or with a name", () => {
+    expect(parseProfilePatch({ namePromptDone: true })).toEqual({ namePromptDone: true });
+    expect(parseProfilePatch({ name: "Ana", namePromptDone: true })).toEqual({ name: "Ana", namePromptDone: true });
+    expect(() => parseProfilePatch({ namePromptDone: false })).toThrow(/only be set to true/);
+    expect(() => parseProfilePatch({ namePromptDone: "true" })).toThrow(/only be set to true/);
+  });
+
+  it("drops other server-owned or unknown fields", () => {
+    const patch = parseProfilePatch({ name: "Ana", avatarInitial: "Z", email: "x@y.z", nameConfirmed: true, bookLimit: 999 });
+    expect(patch).toEqual({ name: "Ana" });
+    expect(() => parseProfilePatch({ avatarInitial: "Z", email: "x@y.z" })).toThrow(/Nothing to update/);
+  });
+});
+
+describe("displayNameError", () => {
+  it("checks length in code points, @ and control characters", () => {
+    expect(displayNameError("Al")).toBeNull();
+    expect(displayNameError("José 📚")).toBeNull();
+    expect(displayNameError("👨‍👩‍👧 family")).toBeNull();
+    expect(displayNameError("A")).toMatch(/2-40/);
+    expect(displayNameError("a".repeat(41))).toMatch(/2-40/);
+    expect(displayNameError("me@x")).toMatch(/@/);
+    expect(displayNameError("tab\there")).toMatch(/aren't allowed/);
+    expect(displayNameError("rtl\u2066x")).toMatch(/aren't allowed/);
+  });
+
+  it("rejects invisible and blank-looking names", () => {
+    expect(displayNameError("\u3164\u3164")).toMatch(/aren't allowed/);
+    expect(displayNameError("\u200B\u200B")).toMatch(/aren't allowed/);
+    expect(displayNameError("Booklod\u200BTeam")).toMatch(/aren't allowed/);
+    expect(displayNameError("ab\u200Fcd")).toMatch(/aren't allowed/);
+    expect(displayNameError("--")).toMatch(/aren't allowed/);
+    expect(displayNameError("📚📚")).toBeNull();
   });
 });
 

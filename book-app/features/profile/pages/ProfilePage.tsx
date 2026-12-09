@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { DEFAULT_NOTIFICATIONS, compressImageFile } from "../../shared/shared";
 import { publishMyShelf, unpublishMyShelf, type ProfilePatch } from "../data/profile-repository";
 import { NavRow, ToggleRow } from "../components/ProfileControls";
+import { NAME_MAX, nameHint, nameProblem } from "../name-rules";
 import { HelpModal } from "../components/SupportModals";
 import { ReportModal } from "../../reports/components/ReportModal";
 import { EMPTY_REPORT } from "../../reports/report-rules";
@@ -45,6 +46,8 @@ export function ProfilePage({
   const router = useRouter();
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(profile?.name || "");
+  const [nameError, setNameError] = useState("");
+  const [savingName, setSavingName] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [reportDraft, setReportDraft] = useState(EMPTY_REPORT);
@@ -61,6 +64,8 @@ export function ProfilePage({
   const activeProfile: BooklodProfile = profile;
   const notif = activeProfile.notifications || DEFAULT_NOTIFICATIONS;
   const canShare = activeProfile.canShare === true;
+  // Server error after a save, otherwise the live 2-40 / no "@" check.
+  const shownNameError = nameError || nameProblem(nameDraft);
 
   async function handlePhotoFile(file: File | null | undefined) {
     if (!file) return;
@@ -80,14 +85,41 @@ export function ProfilePage({
     setUploadingPhoto(false);
   }
 
+  function startEditingName() {
+    setNameDraft(activeProfile.name || "");
+    setNameError("");
+    setEditingName(true);
+  }
+
+  function cancelEditingName() {
+    setNameDraft(activeProfile.name || "");
+    setNameError("");
+    setEditingName(false);
+  }
+
+  // Same rule as the name step and the API: 2-40 characters, no "@".
   async function saveName() {
+    if (savingName) return;
     const trimmed = nameDraft.trim();
+    const problem = nameProblem(trimmed);
+    if (problem) {
+      setNameError(problem);
+      return;
+    }
+    if (trimmed === activeProfile.name) {
+      cancelEditingName();
+      return;
+    }
+    setSavingName(true);
+    setNameError("");
     try {
       await onUpdateProfile({ name: trimmed });
       setEditingName(false);
-      showToast(trimmed ? "Name updated" : "Name cleared");
+      showToast("Name updated");
     } catch (error: unknown) {
-      showToast(getErrorMessage(error, "Unable to update your profile."), "error");
+      setNameError(getErrorMessage(error, "Unable to update your profile."));
+    } finally {
+      setSavingName(false);
     }
   }
 
@@ -254,32 +286,43 @@ export function ProfilePage({
         <SectionHeading>Profile</SectionHeading>
         <div className="rounded-2xl bg-white overflow-hidden mb-5" style={{ border: `1px solid ${C.tan}` }}>
           {editingName ? (
-            <div className="flex items-center gap-2 px-4 py-3" style={{ borderBottom: `1px solid ${C.tan}` }}>
-              <input
-                autoFocus
-                value={nameDraft}
-                onChange={(e) => setNameDraft(e.target.value)}
-                placeholder="Add your name"
-                className="flex-1 text-sm outline-none"
-                style={{ color: C.navy }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") saveName();
-                  if (e.key === "Escape") {
-                    setNameDraft(activeProfile.name || "");
-                    setEditingName(false);
-                  }
-                }}
-              />
-              <button onClick={saveName} className="text-xs font-semibold flex-shrink-0" style={{ color: C.green }}>
-                Save
-              </button>
+            <div className="px-4 py-3" style={{ borderBottom: `1px solid ${C.tan}` }}>
+              <div className="flex items-center gap-2">
+                <input
+                  autoFocus
+                  aria-label="Name"
+                  aria-invalid={Boolean(shownNameError)}
+                  aria-describedby="profile-name-hint"
+                  value={nameDraft}
+                  maxLength={NAME_MAX * 2 + 20}
+                  onChange={(e) => {
+                    setNameDraft(e.target.value);
+                    setNameError("");
+                  }}
+                  placeholder="Add your name"
+                  className="flex-1 text-sm outline-none"
+                  style={{ color: C.navy }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") saveName();
+                    if (e.key === "Escape") cancelEditingName();
+                  }}
+                />
+                {savingName ? (
+                  <Loader2 size={14} className="animate-spin flex-shrink-0" style={{ color: C.green }} />
+                ) : (
+                  <button onClick={saveName} className="text-xs font-semibold flex-shrink-0" style={{ color: C.green }}>
+                    Save
+                  </button>
+                )}
+              </div>
+              <p id="profile-name-hint" role={nameError ? "alert" : undefined} className="mt-1 text-xs" style={{ color: shownNameError ? "#B23A3A" : C.muted }}>
+                {shownNameError ? `${shownNameError} ` : ""}
+                {nameHint(nameDraft)}
+              </p>
             </div>
           ) : (
             <button
-              onClick={() => {
-                setNameDraft(activeProfile.name || "");
-                setEditingName(true);
-              }}
+              onClick={startEditingName}
               className="w-full flex items-center justify-between px-4 py-3 text-left"
               style={{ borderBottom: `1px solid ${C.tan}` }}
             >

@@ -18,6 +18,7 @@ function profile(overrides: Partial<BooklodProfile>): BooklodProfile {
     notifications: { readingReminders: false, bookUpdates: false, productUpdates: false },
     shareEnabled: false,
     shareCode: "",
+    namePromptDone: false,
     plan: "free",
     planName: "Free",
     canShare: true,

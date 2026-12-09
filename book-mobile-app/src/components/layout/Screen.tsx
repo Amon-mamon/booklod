@@ -5,7 +5,7 @@ import { router } from "expo-router";
 import { ArrowLeft, Bell } from "lucide-react-native";
 import { AppText } from "@/components/ui/AppText";
 import { Wordmark } from "@/components/ui/LogoMark";
-import { useAppSettings } from "@/features/profile/hooks/useProfile";
+import { useHasUnseenAnnouncement } from "@/features/notifications/hooks/useSeenAnnouncement";
 import { C } from "@/theme";
 
 /** Cream page background with safe-area padding at the top. */
@@ -16,8 +16,8 @@ export function Screen({ children }: { children: ReactNode }) {
 
 /** App header used on the tab screens: logo on the left, notifications bell on the right. */
 export function AppHeader() {
-  const { data: settings } = useAppSettings();
-  const hasNews = Boolean(settings?.announcement_enabled && settings.announcement_text);
+  // The dot clears once the current announcement has been opened in Notifications.
+  const hasNews = useHasUnseenAnnouncement();
   return (
     <View style={styles.header}>
       <Wordmark />

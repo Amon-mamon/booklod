@@ -1,15 +1,24 @@
+import { useEffect } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { Bell, Megaphone } from "lucide-react-native";
 import { BackHeader, Screen } from "@/components/layout/Screen";
 import { AppText } from "@/components/ui/AppText";
 import { Card, EmptyState, LoadingView } from "@/components/ui/primitives";
 import { useAppSettings } from "@/features/profile/hooks/useProfile";
+import { useMarkAnnouncementSeen } from "../hooks/useSeenAnnouncement";
+import { currentAnnouncement } from "../announcement";
 import { C, radius } from "@/theme";
 
 // shortcut: only shows the admin announcement; add a notifications API when reminders/updates are sent per user.
 export function NotificationsScreen() {
   const { data: settings, isLoading, refetch, isRefetching } = useAppSettings();
-  const announcement = settings?.announcement_enabled ? settings.announcement_text : "";
+  const announcement = currentAnnouncement(settings);
+  const markSeen = useMarkAnnouncementSeen();
+
+  // Opening Notifications clears the bell dot until the announcement text changes.
+  useEffect(() => {
+    if (settings) markSeen(settings);
+  }, [settings, markSeen]);
 
   return (
     <Screen>

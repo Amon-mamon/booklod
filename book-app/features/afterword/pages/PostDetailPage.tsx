@@ -11,7 +11,7 @@ import { Avatar } from "../components/Avatar";
 import { OwnerMenu } from "../components/OwnerMenu";
 import { PostCard } from "../components/PostCard";
 import { afterwordApi } from "../data/afterword-api";
-import { commentLabel, timeAgo, wasEdited } from "../utils";
+import { commentLabel, fullDateTime, timeAgo, wasEdited } from "../utils";
 
 const MAX_CHARS = 2000;
 
@@ -260,7 +260,7 @@ function CommentRow({
         <div className="rounded-xl border bg-white px-3 py-2" style={{ borderColor: C.tan }}>
           <div className="flex items-center gap-1.5">
             <span className="text-[13px] font-semibold truncate" style={{ color: C.navy }}>{comment.author.name}</span>
-            <time className="text-[11px] shrink-0" style={{ color: "#9A958D" }} dateTime={comment.createdAt} title={new Date(comment.createdAt).toLocaleString()}>
+            <time className="text-[11px] shrink-0" style={{ color: "#9A958D" }} dateTime={comment.createdAt} title={fullDateTime(comment.createdAt)}>
               {timeAgo(comment.createdAt)}
               {wasEdited(comment) ? " · edited" : ""}
             </time>

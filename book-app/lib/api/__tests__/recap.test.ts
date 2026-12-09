@@ -153,7 +153,7 @@ describe("recap routes", () => {
   beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://project.supabase.co");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon");
-    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY_DEV", "");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
     resetRateLimits();
     state.books = [];
   });

@@ -140,7 +140,7 @@ function row(id: string, day: number, status = "open"): Row {
 beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon";
-  process.env.SUPABASE_SERVICE_ROLE_KEY_DEV = "service";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
   Object.assign(state, { userId: USER, isAdmin: false, rows: [], insertError: null, rpcCalls: [], hits: {}, keys: [] });
   resetRateLimits();
 });

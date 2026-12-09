@@ -31,6 +31,13 @@ export function timeAgo(iso: string, now = Date.now()): string {
   });
 }
 
+/** Full date and time, e.g. "Dec 9, 2026, 3:04 PM". Shown on a post's own page. */
+export function fullDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
 /** True when the item was edited after it was created (ignores the insert itself). */
 export function wasEdited(item: { createdAt: string; updatedAt: string }): boolean {
   return new Date(item.updatedAt).getTime() - new Date(item.createdAt).getTime() > 1000;

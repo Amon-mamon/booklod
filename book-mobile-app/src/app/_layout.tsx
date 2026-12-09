@@ -5,6 +5,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, useFonts } from "@expo-google-fonts/poppins";
 import { AppProviders } from "@/providers/AppProviders";
 import { useStartupBillingSync } from "@/features/billing/hooks/useBilling";
+import { useNamePrompt } from "@/features/profile/hooks/useNamePrompt";
 import { useAuth } from "@/providers/AuthProvider";
 import { C } from "@/theme";
 
@@ -25,17 +26,24 @@ export default function RootLayout() {
 function RootNavigator() {
   const { session, ready } = useAuth();
   useStartupBillingSync(ready ? (session?.user.id ?? null) : null);
+  const signedIn = Boolean(session);
+  // One-time name step after sign-in. The splash stays up until the profile is known;
+  // after a sign-in, app/index.tsx waits for it before choosing where to go.
+  const { loading: profileLoading, needsName } = useNamePrompt(ready && signedIn);
+  const waiting = !ready || profileLoading;
 
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync();
-  }, [ready]);
+    if (!waiting) SplashScreen.hideAsync();
+  }, [waiting]);
 
   if (!ready) return null;
-  const signedIn = Boolean(session);
 
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.cream } }}>
-      <Stack.Protected guard={signedIn}>
+      <Stack.Protected guard={signedIn && needsName}>
+        <Stack.Screen name="choose-name" options={{ gestureEnabled: false }} />
+      </Stack.Protected>
+      <Stack.Protected guard={signedIn && !needsName}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="books/new" />
         <Stack.Screen name="books/[id]/index" />

@@ -23,6 +23,7 @@ import type { BooklodProfile } from "@/types/booklod";
 import { NavRow, ToggleRow } from "../components/Rows";
 import { DeleteDataSheet, SupportSheet, type SupportView } from "../components/ProfileSheets";
 import { useAppSettings, useDeleteAccountData, useIsAdmin, useProfile, useShareShelf, useUpdateProfile } from "../hooks/useProfile";
+import { NAME_MAX, nameHint, nameProblem } from "../name-rules";
 
 type SheetName = "delete" | "support" | "signout" | null;
 
@@ -53,6 +54,7 @@ function ProfileContent({ profile }: { profile: BooklodProfile }) {
   const [supportView, setSupportView] = useState<SupportView>("help");
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(profile.name);
+  const [nameError, setNameError] = useState("");
   const [uploading, setUploading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -82,11 +84,31 @@ function ProfileContent({ profile }: { profile: BooklodProfile }) {
     }
   }
 
+  // Same rule as the name step and the API: 2-40 characters, no "@".
   async function saveName() {
+    if (updateProfile.isPending) return;
     const trimmed = nameDraft.trim();
-    await update({ name: trimmed }, trimmed ? "Name updated" : "Name cleared").catch(() => {});
-    setEditingName(false);
+    const problem = nameProblem(trimmed);
+    if (problem) {
+      setNameError(problem);
+      return;
+    }
+    if (trimmed === profile.name) {
+      setEditingName(false);
+      return;
+    }
+    setNameError("");
+    try {
+      await updateProfile.mutateAsync({ name: trimmed });
+      setEditingName(false);
+      toast("Name updated");
+    } catch (e) {
+      setNameError(errorMessage(e, "Unable to update your profile."));
+    }
   }
+
+  // Server error after a save, otherwise the live check.
+  const shownNameError = nameError || nameProblem(nameDraft);
 
   async function runShare(action: "publish" | "stop", success: string) {
     try {
@@ -201,26 +223,42 @@ function ProfileContent({ profile }: { profile: BooklodProfile }) {
       <SectionHeading>Profile</SectionHeading>
       <Card style={styles.group}>
         {editingName ? (
-          <View style={[styles.nameEdit, styles.divider]}>
-            <TextField
-              autoFocus
-              value={nameDraft}
-              onChangeText={setNameDraft}
-              placeholder="Add your name"
-              onSubmitEditing={saveName}
-              returnKeyType="done"
-              maxLength={100}
-              style={{ flex: 1, borderWidth: 0, paddingHorizontal: 0 }}
-            />
-            {updateProfile.isPending ? (
-              <ActivityIndicator size="small" color={C.green} />
-            ) : (
-              <Pressable onPress={saveName} hitSlop={8}>
-                <AppText weight="semibold" size={12} color={C.green}>
-                  Save
-                </AppText>
-              </Pressable>
-            )}
+          <View style={[styles.nameEditBlock, styles.divider]}>
+            <View style={styles.nameEdit}>
+              <TextField
+                autoFocus
+                value={nameDraft}
+                onChangeText={(text) => {
+                  setNameDraft(text);
+                  setNameError("");
+                }}
+                placeholder="Add your name"
+                onSubmitEditing={saveName}
+                returnKeyType="done"
+                maxLength={NAME_MAX * 2 + 20}
+                accessibilityLabel="Name"
+                style={{ flex: 1, borderWidth: 0, paddingHorizontal: 0 }}
+              />
+              {updateProfile.isPending ? (
+                <ActivityIndicator size="small" color={C.green} />
+              ) : (
+                <Pressable onPress={saveName} hitSlop={12} accessibilityRole="button" accessibilityLabel="Save name">
+                  <AppText weight="semibold" size={12} color={C.green}>
+                    Save
+                  </AppText>
+                </Pressable>
+              )}
+            </View>
+            <AppText
+              size={12}
+              color={shownNameError ? C.danger : C.muted}
+              accessibilityRole={nameError ? "alert" : undefined}
+              accessibilityLiveRegion="polite"
+              style={{ paddingBottom: 8 }}
+            >
+              {shownNameError ? `${shownNameError} ` : ""}
+              {nameHint(nameDraft)}
+            </AppText>
           </View>
         ) : (
           <NavRow
@@ -228,6 +266,7 @@ function ProfileContent({ profile }: { profile: BooklodProfile }) {
             value={profile.name || "Add your name"}
             onPress={() => {
               setNameDraft(profile.name);
+              setNameError("");
               setEditingName(true);
             }}
           />
@@ -326,5 +365,6 @@ const styles = StyleSheet.create({
   group: { overflow: "hidden", marginBottom: 20 },
   divider: { borderBottomWidth: 1, borderBottomColor: C.tan },
   codeBox: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12, backgroundColor: C.cream, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10 },
-  nameEdit: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 4 },
+  nameEditBlock: { paddingHorizontal: 16 },
+  nameEdit: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4 },
 });

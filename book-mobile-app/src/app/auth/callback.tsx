@@ -29,7 +29,8 @@ export default function AuthCallback() {
       .catch(() => setExchangeError("unknown"));
   }, [code, session]);
 
-  if (session) return <Redirect href="/library" />;
+  // The index route picks the name step or the library.
+  if (session) return <Redirect href="/" />;
   if (failed) {
     // The sign-in screen turns the code into a message. Cancelling stays silent.
     const authError = isCancelledSignIn(errorCode) ? "" : errorCode;

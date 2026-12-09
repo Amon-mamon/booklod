@@ -22,6 +22,8 @@ import { useAuth } from "../auth/useAuth";
 import { planLimitCode } from "../shared/api-client";
 import { atBookLimit } from "../shared/plan";
 import { UpgradePromptModal, type UpgradePrompt } from "../shared/components/PlanNotices";
+import { ChooseNameStep } from "../profile/components/ChooseNameStep";
+import { hasUnseenAnnouncement, readSeenAnnouncement, writeSeenAnnouncement } from "../notifications/announcement";
 import { getErrorMessage, type BooklodProfile, type BookRecord, type ToastMessage } from "../shared/types";
 
 interface AppData {
@@ -43,6 +45,8 @@ interface AppData {
   setServerProfile: (profile: BooklodProfile) => void;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
+  /** Called by Notifications: hides the bell dot until the announcement text changes. */
+  markAnnouncementSeen: (text: string) => void;
 }
 
 const AppContext = createContext<AppData | null>(null);
@@ -70,6 +74,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [upgradePrompt, setUpgradePrompt] = useState<UpgradePrompt | null>(null);
+  // Last announcement opened in Notifications (localStorage); null on the server.
+  // The bell only renders after the user data loads, so this never differs between server and client markup.
+  const [seenAnnouncement, setSeenAnnouncement] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : readSeenAnnouncement(),
+  );
+  // Set after the name step is done, or after a failed skip so it doesn't block this visit.
+  const [namePromptDismissed, setNamePromptDismissed] = useState(false);
   // Set while signing out / deleting, so the guard sends the user home instead of to /signin.
   const leaving = useRef(false);
   const loading = !authReady || Boolean(user && loadedUserId !== user.id);
@@ -87,6 +98,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
+  }, []);
+
+  const markAnnouncementSeen = useCallback((text: string) => {
+    setSeenAnnouncement((current) => {
+      if (current !== text) writeSeenAnnouncement(text);
+      return text;
+    });
   }, []);
 
   // Signed-out visitors never see the app.
@@ -123,6 +141,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [authReady, user, setAuthError]);
 
   const resetData = useCallback(() => {
+    setNamePromptDismissed(false);
     setProfile(null);
     setIsAdmin(false);
     setBooks([]);
@@ -160,6 +179,19 @@ export function AppShell({ children }: { children: ReactNode }) {
     },
     [user, setServerProfile],
   );
+
+  const continueWithName = useCallback(
+    async (name: string) => {
+      await updateProfile({ name });
+      setNamePromptDismissed(true);
+    },
+    [updateProfile],
+  );
+
+  const skipNamePrompt = useCallback(async () => {
+    await updateProfile({ namePromptDone: true });
+    setNamePromptDismissed(true);
+  }, [updateProfile]);
 
   // After the API refuses a write because of the plan, the local profile is
   // stale (e.g. access just ended): reload it so the UI shows the right state.
@@ -257,6 +289,21 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
+  // One-time name step after sign-in, before the app (namePromptDone is server-owned).
+  if (profile.namePromptDone === false && !namePromptDismissed) {
+    return (
+      <>
+        <ChooseNameStep
+          initialName={profile.name || ""}
+          onContinue={continueWithName}
+          onSkip={skipNamePrompt}
+          onDismiss={() => setNamePromptDismissed(true)}
+        />
+        <Toast toast={toast} onDismiss={() => setToast(null)} />
+      </>
+    );
+  }
+
   // The recap fills the whole screen and has its own close button.
   const fullScreen = pathname === "/app/digest/recap";
   // Top-level pages show the tab bar; detail pages, forms and Notifications have their own back buttons.
@@ -269,7 +316,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         : pathname === "/app/library"
           ? "library"
           : null;
-  const hasNews = Boolean(settings?.announcement_enabled && settings.announcement_text);
+  // The dot clears once the current announcement has been opened in Notifications.
+  const hasNews = seenAnnouncement !== null && hasUnseenAnnouncement(settings, seenAnnouncement);
 
   return (
     <AppContext.Provider
@@ -289,6 +337,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         setServerProfile,
         signOut: handleSignOut,
         deleteAccount: handleDeleteAccount,
+        markAnnouncementSeen,
       }}
     >
       <div style={{ background: C.cream, fontFamily: "'Poppins', sans-serif" }} className="w-full min-h-full px-4 pt-5">

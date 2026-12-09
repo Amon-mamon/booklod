@@ -17,7 +17,7 @@ import { OptionsSheet } from "../components/OptionsSheet";
 import { PostActions } from "../components/PostActions";
 import { PostCard } from "../components/PostCard";
 import { useAddComment, useAfterwordPost, useDeleteComment, useUpdateComment } from "../hooks/useAfterword";
-import { timeAgo, wasEdited } from "../utils";
+import { fullDateTime, timeAgo, wasEdited } from "../utils";
 
 const MAX_CHARS = 2000;
 
@@ -217,7 +217,7 @@ function CommentRow({ comment, small, onReply, onMore }: { comment: AfterwordCom
             <AppText weight="semibold" size={13} numberOfLines={1} style={{ flexShrink: 1 }}>
               {comment.author.name}
             </AppText>
-            <AppText size={11} color={C.subtle}>
+            <AppText size={11} color={C.subtle} accessibilityLabel={`Posted ${fullDateTime(comment.createdAt)}${wasEdited(comment) ? ", edited" : ""}`}>
               {timeAgo(comment.createdAt)}
               {wasEdited(comment) ? " · edited" : ""}
             </AppText>

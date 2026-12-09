@@ -86,6 +86,11 @@ export type BillingSource = "default" | "admin" | "payment";
 
 export interface BooklodProfile {
   name: string;
+  /**
+   * Server-owned: the one-time name screen was answered (name chosen or skipped).
+   * False for profiles from before that screen. Only `true` can be sent in PATCH /me.
+   */
+  namePromptDone: boolean;
   email: string;
   provider: string;
   avatarInitial: string;

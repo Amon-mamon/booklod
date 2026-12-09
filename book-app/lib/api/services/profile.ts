@@ -2,7 +2,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import type { BooklodProfile } from "../../../features/shared/types";
 import { createServiceClient, isServiceRoleConfigured } from "../auth";
 import { ApiError, fromDatabaseError } from "../http";
-import type { ProfilePatch } from "../validation";
+import { DISPLAY_NAME_MAX, displayNameError, type ProfilePatch } from "../validation";
 import { deleteRevenueCatSubscriber } from "./revenuecat";
 
 const DEFAULT_NOTIFICATIONS = {
@@ -11,17 +11,29 @@ const DEFAULT_NOTIFICATIONS = {
   productUpdates: false,
 };
 
+/** First letter of the name, else of the email (only the user sees this), else "B". */
+export function initialOf(name: string, email?: string | null): string {
+  return (Array.from(name.trim())[0] || Array.from(email || "")[0] || "B").toUpperCase();
+}
+
 /** Mirrors the default profile the web app creates on first sign-in. */
 export function defaultProfile(user: User): BooklodProfile {
   const metadata = user.user_metadata || {};
   const provider = user.app_metadata?.provider || "email";
-  const displayName: string = metadata.full_name || metadata.name || "";
+  const fullName = metadata.full_name || metadata.name;
+  // OAuth full name (Google) if there is one, else the email prefix. Never the full email.
+  // Both must pass the same rules as PATCH /me (sign-up metadata is user-controlled).
+  // If neither does, the name stays empty and the name screen asks for one.
+  const oauthName = typeof fullName === "string" ? fullName.trim() : "";
+  const emailPrefix = Array.from((user.email || "").split("@")[0].trim()).slice(0, DISPLAY_NAME_MAX).join("");
+  const name = [oauthName, emailPrefix].find((candidate) => candidate && !displayNameError(candidate)) || "";
   return withPlan(
     {
-      name: displayName || user.email?.split("@")[0] || "Booklod Reader",
+      name,
+      namePromptDone: false,
       email: user.email || "",
       provider: provider === "google" ? "Google" : provider === "apple" ? "Apple" : "Email",
-      avatarInitial: (displayName || user.email || "B")[0].toUpperCase(),
+      avatarInitial: initialOf(name, user.email),
       photoUrl: metadata.avatar_url || "",
       notifications: DEFAULT_NOTIFICATIONS,
       shareEnabled: false,
@@ -157,7 +169,10 @@ async function readStoredProfile(supabase: SupabaseClient, user: User): Promise<
     return fallback;
   }
   // Old rows may still hold a "plan" etc.; those are dropped here and filled in by withPlan.
-  return { ...fallback, ...(storable(data.data as Partial<BooklodProfile>) as Partial<BooklodProfile>) };
+  const stored = storable(data.data as Partial<BooklodProfile>) as Partial<BooklodProfile>;
+  // Rows from before the name screen have no flag: false. Users can write their own
+  // row directly (RLS), so only a real boolean true counts.
+  return { ...fallback, ...stored, namePromptDone: stored.namePromptDone === true };
 }
 
 /** Loads the profile (creating the default on first use) with the real plan applied. */
@@ -180,8 +195,10 @@ export async function updateProfile(
     notifications: { ...current.notifications, ...patch.notifications },
   };
   if (patch.name !== undefined) {
-    next.avatarInitial = (patch.name || current.email || "B")[0].toUpperCase();
+    next.avatarInitial = initialOf(patch.name, current.email);
   }
+  // Choosing a name or skipping both answer the one-time name screen. Never reset to false.
+  if (patch.name !== undefined || patch.namePromptDone) next.namePromptDone = true;
   await writeProfile(supabase, user.id, next);
   return withPlan(next, await getMyPlan(supabase));
 }
@@ -194,7 +211,7 @@ export async function updateProfile(
  */
 export async function deleteAccount(userId: string): Promise<{ authUserDeleted: true }> {
   if (!isServiceRoleConfigured()) {
-    throw new ApiError("server_misconfigured", "Account deletion needs SUPABASE_SERVICE_ROLE_KEY_DEV set on the server.");
+    throw new ApiError("server_misconfigured", "Account deletion needs SUPABASE_SERVICE_ROLE_KEY set on the server.");
   }
   const { error } = await createServiceClient().auth.admin.deleteUser(userId);
   if (error) {

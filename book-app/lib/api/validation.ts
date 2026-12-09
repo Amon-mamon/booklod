@@ -188,7 +188,37 @@ export function requireEbookSource(book: BookRecord): BookRecord {
 
 export type ProfilePatch = Partial<Pick<BooklodProfile, "name" | "photoUrl">> & {
   notifications?: Partial<BooklodProfile["notifications"]>;
+  /** Only ever `true`: the user skipped the one-time name screen. */
+  namePromptDone?: true;
 };
+
+export const DISPLAY_NAME_MIN = 2;
+export const DISPLAY_NAME_MAX = 40;
+// Control characters, line/paragraph separators, unpaired surrogates, Hangul
+// fillers (render blank) and every invisible format character (bidi marks and
+// overrides, zero-width spaces, BOM), except the zero-width joiner and tag
+// characters that emoji sequences need.
+const DISPLAY_NAME_FORBIDDEN =
+  /[\p{Cc}\p{Cs}\u2028\u2029\u115F\u1160\u3164\uFFA0]|(?![\u200D\u{E0020}-\u{E007F}])\p{Cf}/u;
+// A name must show something: at least one letter, digit or emoji.
+const DISPLAY_NAME_VISIBLE = /[\p{L}\p{N}\p{Extended_Pictographic}]/u;
+
+/**
+ * Validates a display name (already trimmed). Returns the error message, or
+ * null when it's fine. Shown to other readers in Afterword, so no emails.
+ */
+export function displayNameError(name: string): string | null {
+  // Counted in code points, like char_length in Postgres.
+  const length = Array.from(name).length;
+  if (length < DISPLAY_NAME_MIN || length > DISPLAY_NAME_MAX) {
+    return `Your name must be ${DISPLAY_NAME_MIN}-${DISPLAY_NAME_MAX} characters.`;
+  }
+  if (name.includes("@")) return "Your name can't contain \"@\". Use a name, not an email address.";
+  if (DISPLAY_NAME_FORBIDDEN.test(name) || !DISPLAY_NAME_VISIBLE.test(name)) {
+    return "Your name contains characters that aren't allowed.";
+  }
+  return null;
+}
 
 /**
  * Only user-editable profile fields are accepted. Share state uses /share.
@@ -202,8 +232,20 @@ export function parseProfilePatch(input: unknown): ProfilePatch {
   }
   const patch: ProfilePatch = {};
 
-  const name = optionalString(input, "name", 100);
-  if (name !== undefined) patch.name = name.trim();
+  if (input.name !== undefined) {
+    if (typeof input.name !== "string") bad("\"name\" must be a string.");
+    if (input.name.length > 200) bad(`Your name must be ${DISPLAY_NAME_MIN}-${DISPLAY_NAME_MAX} characters.`);
+    const name = input.name.trim();
+    const error = displayNameError(name);
+    if (error) bad(error);
+    patch.name = name;
+  }
+
+  // Server-owned flag; the client may only mark the name screen as skipped.
+  if (input.namePromptDone !== undefined) {
+    if (input.namePromptDone !== true) bad("\"namePromptDone\" can only be set to true.");
+    patch.namePromptDone = true;
+  }
 
   const photoUrl = optionalImage(input, "photoUrl");
   if (photoUrl !== undefined) patch.photoUrl = photoUrl;
@@ -221,7 +263,7 @@ export function parseProfilePatch(input: unknown): ProfilePatch {
   }
 
   if (Object.keys(patch).length === 0) {
-    bad("Nothing to update. Allowed fields: name, photoUrl, notifications.");
+    bad("Nothing to update. Allowed fields: name, namePromptDone, photoUrl, notifications.");
   }
   return patch;
 }
