@@ -204,6 +204,13 @@ const DISPLAY_NAME_FORBIDDEN =
 const DISPLAY_NAME_VISIBLE = /[\p{L}\p{N}\p{Extended_Pictographic}]/u;
 
 /**
+ * Names are chosen like usernames (e.g. vince.david): a new or edited name
+ * can't contain spaces. Only checked on save (parseProfilePatch), so names
+ * that already have spaces, like a Google full name, still display.
+ */
+export const NAME_SPACE_ERROR = "Your name can't contain spaces. Try something like vince.david.";
+
+/**
  * Validates a display name (already trimmed). Returns the error message, or
  * null when it's fine. Shown to other readers in Afterword, so no emails.
  */
@@ -236,7 +243,7 @@ export function parseProfilePatch(input: unknown): ProfilePatch {
     if (typeof input.name !== "string") bad("\"name\" must be a string.");
     if (input.name.length > 200) bad(`Your name must be ${DISPLAY_NAME_MIN}-${DISPLAY_NAME_MAX} characters.`);
     const name = input.name.trim();
-    const error = displayNameError(name);
+    const error = displayNameError(name) || (/\s/.test(name) ? NAME_SPACE_ERROR : null);
     if (error) bad(error);
     patch.name = name;
   }

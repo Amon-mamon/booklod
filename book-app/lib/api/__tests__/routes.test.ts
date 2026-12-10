@@ -349,10 +349,10 @@ describe("display names (GET/PATCH /me)", () => {
   });
 
   it("a valid name is trimmed, saved and marks the name screen done", async () => {
-    const res = await patch({ name: "  Ana María  " });
+    const res = await patch({ name: "  ana.maría  " });
     expect(res.status).toBe(200);
-    expect((await res.json()).profile).toMatchObject({ name: "Ana María", avatarInitial: "A", namePromptDone: true });
-    expect(state.profile).toMatchObject({ name: "Ana María", namePromptDone: true });
+    expect((await res.json()).profile).toMatchObject({ name: "ana.maría", avatarInitial: "A", namePromptDone: true });
+    expect(state.profile).toMatchObject({ name: "ana.maría", namePromptDone: true });
   });
 
   it("skip for now sets only the flag", async () => {

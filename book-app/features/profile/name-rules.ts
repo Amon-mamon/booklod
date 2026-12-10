@@ -14,6 +14,7 @@ export function nameProblem(name: string): string {
   if (length < NAME_MIN) return `Use at least ${NAME_MIN} characters.`;
   if (length > NAME_MAX) return `Use ${NAME_MAX} characters or fewer.`;
   if (trimmed.includes("@")) return 'Your name can\'t include "@".';
+  if (/\s/.test(trimmed)) return "Your name can't contain spaces. Try something like vince.david.";
   return "";
 }
 

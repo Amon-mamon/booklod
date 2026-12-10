@@ -78,6 +78,13 @@ describe("parseProfilePatch", () => {
     expect(() => parseProfilePatch({ plan: "premium" })).toThrow(/Plans are purchased in the Booklod app/);
   });
 
+  it("rejects a saved name with spaces inside", () => {
+    expect(parseProfilePatch({ name: " vince.david " })).toEqual({ name: "vince.david" });
+    expect(() => parseProfilePatch({ name: "Vince David" })).toThrow(/can't contain spaces/);
+    // Existing Google names with spaces still pass the display check.
+    expect(displayNameError("Vince David")).toBeNull();
+  });
+
   it("accepts namePromptDone only as true, alone or with a name", () => {
     expect(parseProfilePatch({ namePromptDone: true })).toEqual({ namePromptDone: true });
     expect(parseProfilePatch({ name: "Ana", namePromptDone: true })).toEqual({ name: "Ana", namePromptDone: true });

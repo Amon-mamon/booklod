@@ -19,6 +19,12 @@ describe("nameProblem", () => {
     expect(nameProblem("jane@example.com")).toMatch(/@/);
   });
 
+  it("rejects spaces inside the name", () => {
+    expect(nameProblem("vince.david")).toBe("");
+    expect(nameProblem("Vince David")).toMatch(/can't contain spaces/);
+    expect(nameProblem("vince\tdavid")).toMatch(/can't contain spaces/);
+  });
+
   it("counts trimmed characters in the hint", () => {
     expect(nameHint(" Jane ")).toBe("4/40 characters");
   });
