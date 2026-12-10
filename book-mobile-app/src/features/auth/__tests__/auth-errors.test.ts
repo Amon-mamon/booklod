@@ -1,4 +1,5 @@
 import {
+  accessRequestMailto,
   describeAuthError,
   isCancelledSignIn,
   isCompleteCode,
@@ -29,7 +30,7 @@ describe("auth errors", () => {
     ["email_address_not_authorized", "email", /can't send emails/],
     ["over_email_send_rate_limit", undefined, /Too many emails/],
     ["over_request_rate_limit", undefined, /Too many attempts/],
-    ["signup_disabled", undefined, /New accounts can't be created/],
+    ["signup_disabled", undefined, /invite-only/],
     ["email_provider_disabled", undefined, /email is turned off/],
     ["provider_disabled", undefined, /turned off/],
     ["user_banned", undefined, /suspended/],
@@ -89,7 +90,16 @@ describe("redirects from Google, Apple and email links", () => {
     expect(oauthErrorMessage({ code: "access_denied" })).toMatch(/cancelled/);
     expect(oauthErrorMessage({ code: "otp_expired" })).toMatch(/link has expired/);
     expect(oauthErrorMessage({ code: "bad_oauth_state" })).toMatch(/try again/);
-    expect(oauthErrorMessage({ code: "signup_disabled" })).toMatch(/New accounts/);
+    expect(oauthErrorMessage({ code: "signup_disabled" })).toMatch(/invite-only/);
     expect(oauthErrorMessage({ code: "<b>call 555</b>" })).toMatch(/We couldn't sign you in that way/);
+  });
+});
+
+describe("accessRequestMailto", () => {
+  it("builds a mailto to the support address only", () => {
+    expect(accessRequestMailto("hello@booklod.app")).toMatch(/^mailto:hello@booklod\.app\?subject=Booklod%20access%20request&body=/);
+    expect(accessRequestMailto("a?cc=x@y.z")).toMatch(/^mailto:a%3Fcc%3Dx@y\.z\?subject=/);
+    expect(accessRequestMailto("")).toBeNull();
+    expect(accessRequestMailto(undefined)).toBeNull();
   });
 });

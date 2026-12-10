@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { BackHandler, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
@@ -10,7 +10,8 @@ import { LogoMark } from "@/components/ui/LogoMark";
 import { Banner } from "@/components/ui/primitives";
 import { useAuth, type OAuthProvider } from "@/providers/AuthProvider";
 import { C } from "@/theme";
-import { oauthErrorMessage } from "../auth-errors";
+import { useAppSettings } from "@/features/profile/hooks/useProfile";
+import { SIGNUP_DISABLED_MESSAGE, accessRequestMailto, oauthErrorMessage } from "../auth-errors";
 import { AlreadyRegisteredNotice, CodeForm, CredentialsForm, ForgotForm } from "../components/EmailAuthForms";
 import { useEmailAuth, type AuthStep } from "../hooks/useEmailAuth";
 
@@ -39,6 +40,8 @@ export function SignInScreen() {
   const auth = useEmailAuth(() => setOAuthError(""));
   const disabled = Boolean(auth.busy || signingIn || configurationError);
   const error = auth.error || oauthError;
+  const { data: settings } = useAppSettings();
+  const requestAccessUrl = error === SIGNUP_DISABLED_MESSAGE ? accessRequestMailto(settings?.support_email) : null;
   const { title, subtitle } = HEADINGS[auth.step];
 
   // Android back button: return to the sign-in form instead of leaving the app.
@@ -117,6 +120,14 @@ export function SignInScreen() {
         <View style={{ marginTop: 16 }}>
           {configurationError ? <Banner tone="info" message={configurationError} /> : null}
           {error ? <Banner tone="info" message={error} /> : null}
+          {requestAccessUrl ? (
+            <Button
+              label="Request access"
+              variant="outline"
+              onPress={() => Linking.openURL(requestAccessUrl).catch(() => {})}
+              style={{ marginTop: 8 }}
+            />
+          ) : null}
           {auth.alreadyRegistered ? <AlreadyRegisteredNotice auth={auth} disabled={disabled} /> : null}
           {auth.message ? <Banner tone="success" message={auth.message} /> : null}
         </View>

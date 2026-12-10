@@ -4,6 +4,9 @@ import { Loader2 } from "lucide-react";
 import { C } from "../../app/components/theme";
 import { LogoMark } from "../../app/components/ui/LogoMark";
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { loadSettings } from "../profile/data/profile-repository";
+import { SIGNUP_DISABLED_MESSAGE, accessRequestMailto } from "./auth-errors";
 import type { OAuthProvider } from "../shared/types";
 import { AlreadyRegisteredNotice, CodeForm, CredentialsForm, ForgotForm } from "./EmailAuthForms";
 import { useEmailAuth, type AuthStep } from "./useEmailAuth";
@@ -50,6 +53,15 @@ export function AuthPage({ onSignIn, signingIn, authError, clearAuthError, confi
   const auth = useEmailAuth(clearAuthError);
   const disabled = auth.busy || !!signingIn || !!configurationError;
   const error = auth.error || authError;
+  const signupDisabled = error === SIGNUP_DISABLED_MESSAGE;
+  const [supportEmail, setSupportEmail] = useState("");
+  useEffect(() => {
+    if (!signupDisabled || supportEmail) return;
+    loadSettings()
+      .then((settings) => setSupportEmail(settings.support_email))
+      .catch(() => {});
+  }, [signupDisabled, supportEmail]);
+  const requestAccessUrl = signupDisabled ? accessRequestMailto(supportEmail) : null;
   const { title, subtitle } = HEADINGS[auth.step];
 
   function signInWith(provider: OAuthProvider) {
@@ -115,6 +127,15 @@ export function AuthPage({ onSignIn, signingIn, authError, clearAuthError, confi
           <p role="alert" className="mt-4 rounded-xl p-3 text-left text-xs" style={{ background: C.orangeT, color: C.navy }}>
             {error}
           </p>
+        )}
+        {requestAccessUrl && (
+          <a
+            href={requestAccessUrl}
+            className="mt-2 block rounded-xl py-2.5 text-center text-sm font-semibold"
+            style={{ border: `1px solid ${C.tan}`, color: C.navy }}
+          >
+            Request access
+          </a>
         )}
         {auth.alreadyRegistered && <AlreadyRegisteredNotice auth={auth} disabled={disabled} />}
         {auth.message && (

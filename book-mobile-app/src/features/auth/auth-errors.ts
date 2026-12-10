@@ -12,6 +12,13 @@ const SESSION_GONE_CODES = [
 // Rejected before Supabase looks the account up, so they say nothing about it.
 const INPUT_CODES = ["validation_failed", "email_address_invalid", "captcha_failed"];
 
+/**
+ * Shown when Supabase sign-ups are off (invite-only testing). The sign-in
+ * screens add a "Request access" button under this exact message.
+ */
+export const SIGNUP_DISABLED_MESSAGE =
+  "Booklod is invite-only while we test. New here? Request access and we'll add you. Already have an account? Sign in instead.";
+
 interface AuthErrorLike {
   name?: string;
   code?: string;
@@ -107,7 +114,7 @@ export function describeAuthError(error: unknown, fallback: string): AuthProblem
     case "provider_email_needs_verification":
       return { message: "Your email needs confirming first. Check your inbox, then try again." };
     case "signup_disabled":
-      return { message: "New accounts can't be created right now. If you already have one, sign in instead." };
+      return { message: SIGNUP_DISABLED_MESSAGE };
     case "email_provider_disabled":
     case "otp_disabled":
       return { message: "Signing in with email is turned off right now. Continue with Google or Apple instead." };
@@ -155,3 +162,15 @@ export const looksLikeEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.te
 /** Digits only, so "123 456" pastes cleanly. The length is a Supabase setting (6 to 10). */
 export const normalizeCode = (value: string) => value.replace(/\D/g, "").slice(0, 10);
 export const isCompleteCode = (code: string) => /^\d{6,10}$/.test(code);
+
+/**
+ * A mailto: link that asks the support address (Admin → Settings) for access.
+ * The address is encoded so it can't add recipients. Null if none is set.
+ */
+export function accessRequestMailto(supportEmail: string | undefined): string | null {
+  if (!supportEmail || !looksLikeEmail(supportEmail)) return null;
+  const to = supportEmail.split("@").map(encodeURIComponent).join("@");
+  const subject = encodeURIComponent("Booklod access request");
+  const body = encodeURIComponent("Hi! Please add me to the Booklod test. The email I sign in with is: ");
+  return `mailto:${to}?subject=${subject}&body=${body}`;
+}
