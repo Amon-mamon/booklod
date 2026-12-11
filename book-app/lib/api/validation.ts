@@ -275,7 +275,15 @@ export function parseProfilePatch(input: unknown): ProfilePatch {
   return patch;
 }
 
-export const REPORT_KINDS = ["bug", "idea", "other"] as const;
+export const REPORT_KINDS = ["bug", "idea", "other", "post"] as const;
+/** Why a reader reports an Afterword post. The label is stored as the report's message. */
+export const POST_REPORT_REASONS = {
+  spam: "Spam or advertising",
+  harassment: "Harassment or hate",
+  inappropriate: "Inappropriate content",
+  other: "Something else",
+} as const;
+type PostReportReason = keyof typeof POST_REPORT_REASONS;
 export const REPORT_PLATFORMS = ["web", "ios", "android"] as const;
 const REPORT_MESSAGE_MIN = 10;
 const REPORT_MESSAGE_MAX = 2000;
@@ -288,6 +296,8 @@ export interface ReportInput {
   message: string;
   platform: (typeof REPORT_PLATFORMS)[number];
   appVersion: string | null;
+  /** The reported Afterword post. Only when kind is "post". */
+  postId?: string;
 }
 
 /** Limits match the CHECK constraints on public.reports. The sender is never read from the body. */
@@ -298,6 +308,16 @@ export function parseReport(input: unknown): ReportInput {
   if (!kind) bad("\"kind\" is required.");
   const platform = optionalEnum(input, "platform", REPORT_PLATFORMS);
   if (!platform) bad("\"platform\" is required.");
+  const appVersion = optionalString(input, "appVersion", REPORT_APP_VERSION_MAX)?.trim() || null;
+  if (appVersion && UNSTORABLE_TEXT.test(appVersion)) bad("\"appVersion\" contains invalid characters.");
+
+  if (kind === "post") {
+    const { postId } = input;
+    if (typeof postId !== "string" || !isUuid(postId)) bad("\"postId\" must be a post id.");
+    const reason = optionalEnum(input, "reason", Object.keys(POST_REPORT_REASONS) as PostReportReason[]);
+    if (!reason) bad("\"reason\" is required.");
+    return { kind, message: POST_REPORT_REASONS[reason], platform, appVersion, postId: postId.toLowerCase() };
+  }
 
   if (typeof input.message !== "string") bad("\"message\" must be a string.");
   const message = input.message.trim();
@@ -306,9 +326,7 @@ export function parseReport(input: unknown): ReportInput {
   if (length < REPORT_MESSAGE_MIN || length > REPORT_MESSAGE_MAX) {
     bad(`"message" must be ${REPORT_MESSAGE_MIN}-${REPORT_MESSAGE_MAX} characters.`);
   }
-  const appVersion = optionalString(input, "appVersion", REPORT_APP_VERSION_MAX)?.trim() || null;
   if (UNSTORABLE_TEXT.test(message)) bad("\"message\" contains invalid characters.");
-  if (appVersion && UNSTORABLE_TEXT.test(appVersion)) bad("\"appVersion\" contains invalid characters.");
 
   return { kind, message, platform, appVersion };
 }

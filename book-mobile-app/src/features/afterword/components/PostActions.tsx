@@ -6,8 +6,9 @@ import { useToast } from "@/providers/ToastProvider";
 import type { AfterwordPost } from "@/types/booklod";
 import { useDeletePost } from "../hooks/useAfterword";
 import { OptionsSheet } from "./OptionsSheet";
+import { ReportPostSheet } from "./ReportPostSheet";
 
-/** Edit / Delete for the viewer's own post. `onDeleted` runs after a successful delete. */
+/** Edit / Delete for the viewer's own post, Report for someone else's. `onDeleted` runs after a successful delete. */
 export function PostActions({ post, onClose, onDeleted }: { post: AfterwordPost | null; onClose: () => void; onDeleted?: () => void }) {
   const toast = useToast();
   const deletePost = useDeletePost();
@@ -29,7 +30,7 @@ export function PostActions({ post, onClose, onDeleted }: { post: AfterwordPost 
   return (
     <>
       <OptionsSheet
-        visible={Boolean(post)}
+        visible={Boolean(post?.isMine)}
         title="Your post"
         onClose={onClose}
         onEdit={() => {
@@ -42,6 +43,7 @@ export function PostActions({ post, onClose, onDeleted }: { post: AfterwordPost 
           onClose();
         }}
       />
+      <ReportPostSheet post={post && !post.isMine ? post : null} onClose={onClose} />
       <ConfirmSheet
         visible={Boolean(confirming)}
         title="Delete this post?"

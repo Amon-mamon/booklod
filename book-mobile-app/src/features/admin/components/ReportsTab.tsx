@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Banner, Card, Choice, EmptyState, LoadingView, Pill } from "@/components/ui/primitives";
 import { REPORT_FILTERS, REPORT_KIND_LABELS, REPORT_PLATFORM_LABELS, mailtoUrl } from "@/features/reports/report-rules";
 import { useToast } from "@/providers/ToastProvider";
-import { C } from "@/theme";
+import { C, radius } from "@/theme";
 import type { AdminReport, ReportFilter } from "@/types/booklod";
 import { ADMIN_PAGE_SIZE, useAdminReports, useSetReportStatus } from "../hooks/useAdmin";
 
@@ -97,8 +97,21 @@ function ReportCard({ report }: { report: AdminReport }) {
       <AppText selectable style={{ lineHeight: 21 }}>
         {report.message}
       </AppText>
+      {report.post ? (
+        <View style={styles.post}>
+          <AppText weight="semibold" size={12}>
+            Post by {report.post.authorName || "No name"} about {report.post.bookTitle}
+          </AppText>
+          <AppText selectable style={{ lineHeight: 21, marginTop: 4 }}>
+            {report.post.body}
+          </AppText>
+        </View>
+      ) : null}
       <View style={{ marginTop: 12 }}>
-        <AppText size={12}>{name || "No name"}</AppText>
+        <AppText size={12}>
+          {report.kind === "post" ? "Reported by " : ""}
+          {name || "No name"}
+        </AppText>
         {mailto ? (
           <Pressable
             onPress={() => Linking.openURL(mailto).catch(() => toast("Couldn't open an email app.", "error"))}
@@ -131,6 +144,7 @@ const styles = StyleSheet.create({
   filters: { flexDirection: "row", gap: 8, marginBottom: 12 },
   card: { padding: 16, marginBottom: 12 },
   pills: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 8 },
+  post: { marginTop: 8, padding: 12, borderRadius: radius.md, backgroundColor: C.cream },
   email: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
   pager: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 12 },
 });

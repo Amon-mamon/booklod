@@ -15,6 +15,8 @@ export interface AdminReport {
   status: ReportStatus;
   createdAt: string;
   resolvedAt: string | null;
+  /** The reported Afterword post (kind "post"), else null. */
+  post: { id: string; bookTitle: string; body: string; authorName: string | null } | null;
   user: { id: string; email: string | null; name: string | null };
 }
 
@@ -28,13 +30,59 @@ export async function createReport(service: SupabaseClient, userId: string, repo
       message: report.message,
       platform: report.platform,
       app_version: report.appVersion,
+      ...(report.postId ? { post_id: report.postId } : {}),
     })
     .select("id, created_at")
     .single();
+  if (error && report.postId) {
+    if (error.code === "23505") throw new ApiError("conflict", "You've already reported this post.");
+    if (error.code === "23503") throw new ApiError("not_found", "This post no longer exists.");
+  }
   // Only the code: Postgres error details can quote the failing row, and
   // fromDatabaseError logs what it's given.
   if (error) throw fromDatabaseError({ code: error.code }, "Unable to send your report.");
   return { id: String(data.id), createdAt: String(data.created_at) };
+}
+
+export interface FlaggedPost {
+  id: string;
+  postId: string;
+  reason: string;
+  createdAt: string;
+  bookTitle: string;
+  /** The start of the post. */
+  excerpt: string;
+}
+
+const FLAGGED_POSTS_LIMIT = 50;
+const EXCERPT_LENGTH = 300;
+
+/** Newest open post reports, for GET /automation/flagged-posts. Never includes who reported or wrote the post. */
+export async function listFlaggedPosts(service: SupabaseClient): Promise<FlaggedPost[]> {
+  const { data, error } = await service
+    .from("reports")
+    .select("id, post_id, message, created_at, post:afterword_posts(book_title, body)")
+    .eq("kind", "post")
+    .eq("status", "open")
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(FLAGGED_POSTS_LIMIT);
+  if (error) throw fromDatabaseError({ code: error.code }, "Unable to list flagged posts.");
+  const rows = (data || []) as unknown as {
+    id: string;
+    post_id: string;
+    message: string;
+    created_at: string;
+    post: { book_title: string; body: string } | null;
+  }[];
+  return rows.map((row) => ({
+    id: row.id,
+    postId: row.post_id,
+    reason: row.message,
+    createdAt: row.created_at,
+    bookTitle: row.post?.book_title ?? "",
+    excerpt: Array.from(row.post?.body ?? "").slice(0, EXCERPT_LENGTH).join(""),
+  }));
 }
 
 /** Callers must have passed requireAdmin. */

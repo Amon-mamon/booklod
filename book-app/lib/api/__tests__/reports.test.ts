@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const USER = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const OTHER = "1f8fad5b-d9cb-469f-a165-70867728950e";
+const POST = "bbbbbbbb-0000-4000-8000-000000000001";
 const REPORT_1 = "aaaaaaaa-0000-4000-8000-000000000001";
 const REPORT_2 = "aaaaaaaa-0000-4000-8000-000000000002";
 const REPORT_3 = "aaaaaaaa-0000-4000-8000-000000000003";
@@ -216,6 +217,36 @@ describe("POST /reports", () => {
     expect(log).toHaveBeenCalled();
     expect(JSON.stringify(log.mock.calls)).not.toContain(valid.message);
     log.mockRestore();
+  });
+});
+
+describe("POST /reports about an Afterword post", () => {
+  const flag = { kind: "post", postId: POST, reason: "spam", platform: "web" };
+
+  it("needs a valid token", async () => {
+    expect((await send({ report: flag }, null)).status).toBe(401);
+    expect(state.rows).toHaveLength(0);
+  });
+
+  it("stores the post, the reader from the token and the reason", async () => {
+    expect((await send({ report: { ...flag, user_id: OTHER, message: "free text is ignored" } })).status).toBe(201);
+    expect(state.rows[0]).toMatchObject({ kind: "post", post_id: POST, user_id: USER, message: "Spam or advertising" });
+  });
+
+  it("rejects a bad post id or reason", async () => {
+    for (const bad of [{ postId: undefined }, { postId: "x" }, { reason: undefined }, { reason: "boring" }]) {
+      expect((await send({ report: { ...flag, ...bad } })).status).toBe(400);
+    }
+    expect(state.rows).toHaveLength(0);
+  });
+
+  it("says so when the post was already reported or is gone", async () => {
+    state.insertError = { code: "23505" };
+    const again = await send({ report: flag });
+    expect(again.status).toBe(409);
+    expect((await again.json()).error.message).toMatch(/already reported/);
+    state.insertError = { code: "23503" };
+    expect((await send({ report: flag })).status).toBe(404);
   });
 });
 

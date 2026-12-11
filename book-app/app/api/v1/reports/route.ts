@@ -11,6 +11,7 @@ const REPORT_BODY_BYTES = 64 * 1024;
 
 /**
  * POST /api/v1/reports — { report: { kind, message, platform, appVersion? } }.
+ * To report an Afterword post: { report: { kind: "post", postId, reason, platform, appVersion? } }.
  * Open to every signed-in user: no plan or Read-Only Mode check on purpose.
  * Invalid reports don't count towards the hourly limit.
  */

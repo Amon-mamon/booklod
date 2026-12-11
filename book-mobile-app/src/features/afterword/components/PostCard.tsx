@@ -12,7 +12,7 @@ interface PostCardProps {
   post: AfterwordPost;
   /** Opens the post (feed). Omit on the post's own screen. */
   onPress?: () => void;
-  /** Shown only on the viewer's own posts. */
+  /** Edit / Delete on the viewer's own posts, Report on others. */
   onMore?: () => void;
   /** Feed cards clamp long posts. */
   clamp?: boolean;
@@ -42,7 +42,7 @@ export const PostCard = memo(function PostCard({ post, onPress, onMore, clamp }:
             {wasEdited(post) ? " · edited" : ""}
           </AppText>
         </View>
-        {post.isMine && onMore ? (
+        {onMore ? (
           <Pressable onPress={onMore} hitSlop={10} accessibilityRole="button" accessibilityLabel="Post options" style={styles.more}>
             <MoreHorizontal size={18} color={C.muted} />
           </Pressable>

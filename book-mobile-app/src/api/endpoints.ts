@@ -11,6 +11,7 @@ import type {
   AdminUserSummary,
   AppSettings,
   Plan,
+  PostReportInput,
   BookEdition,
   BookInput,
   BookRecord,
@@ -96,7 +97,7 @@ export const billingApi = {
 };
 
 export const reportsApi = {
-  send: (report: ReportInput) => apiRequest<{ report: { id: string; createdAt: string } }>("POST", "/reports", { body: { report } }),
+  send: (report: ReportInput | PostReportInput) => apiRequest<{ report: { id: string; createdAt: string } }>("POST", "/reports", { body: { report } }),
 };
 
 export const catalogApi = {

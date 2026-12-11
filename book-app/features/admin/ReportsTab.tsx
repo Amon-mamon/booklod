@@ -93,9 +93,15 @@ function ReportCard({ report, setStatus, showToast }: ReportCardProps) {
       </div>
       {/* Written by a user: plain text only. */}
       <p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]" style={{ color: C.navy }}>{report.message}</p>
+      {report.post && (
+        <div className="mt-2 rounded-xl px-3 py-2" style={{ background: C.cream, color: C.navy }}>
+          <p className="text-xs font-semibold [overflow-wrap:anywhere]">Post by {report.post.authorName || "No name"} about {report.post.bookTitle}</p>
+          <p className="text-sm mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{report.post.body}</p>
+        </div>
+      )}
       <div className="text-xs mt-3 space-y-0.5 [overflow-wrap:anywhere]" style={{ color: C.navy }}>
         <p>
-          {name || "No name"} ·{" "}
+          {report.kind === "post" ? "Reported by " : ""}{name || "No name"} ·{" "}
           {mailto ? <a href={mailto} className="underline">{email}</a> : email || "No email"}
         </p>
         <p>

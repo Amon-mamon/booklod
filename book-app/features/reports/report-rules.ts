@@ -1,17 +1,26 @@
 import { looksLikeEmail } from "../auth/auth-errors";
-import type { AdminReport, AdminReportList, ReportFilter, ReportKind, ReportPlatform } from "./types";
+import type { AdminReport, AdminReportList, PostReportReason, ReportFilter, ReportKind, ReportPlatform } from "./types";
 
 // Same rules and wording as book-mobile-app/src/features/reports/report-rules.ts (tested there).
 
 export const REPORT_MESSAGE_MIN = 10;
 export const REPORT_MESSAGE_MAX = 2000;
 
-export const REPORT_KIND_LABELS: Record<ReportKind, string> = {
+export const REPORT_KIND_LABELS: Record<AdminReport["kind"], string> = {
   bug: "Something isn't working",
   idea: "I have an idea",
   other: "Something else",
+  post: "Reported post",
 };
 export const REPORT_KINDS: ReportKind[] = ["bug", "idea", "other"];
+
+/** Why a reader reports an Afterword post. Same labels as the API (lib/api/validation.ts). */
+export const POST_REPORT_REASONS: { value: PostReportReason; label: string }[] = [
+  { value: "spam", label: "Spam or advertising" },
+  { value: "harassment", label: "Harassment or hate" },
+  { value: "inappropriate", label: "Inappropriate content" },
+  { value: "other", label: "Something else" },
+];
 
 export const REPORT_PLATFORM_LABELS: Record<ReportPlatform, string> = { web: "Web", ios: "iOS", android: "Android" };
 

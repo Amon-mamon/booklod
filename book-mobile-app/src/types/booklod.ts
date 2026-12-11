@@ -268,15 +268,28 @@ export interface ReportInput {
   appVersion?: string;
 }
 
+export type PostReportReason = "spam" | "harassment" | "inappropriate" | "other";
+
+/** Body of POST /reports about an Afterword post. */
+export interface PostReportInput {
+  kind: "post";
+  postId: string;
+  reason: PostReportReason;
+  platform: ReportPlatform;
+  appVersion?: string;
+}
+
 export interface AdminReport {
   id: string;
-  kind: ReportKind;
+  kind: ReportKind | "post";
   message: string;
   platform: ReportPlatform;
   appVersion: string | null;
   status: ReportStatus;
   createdAt: string;
   resolvedAt: string | null;
+  /** The reported Afterword post, when kind is "post". */
+  post?: { id: string; bookTitle: string; body: string; authorName: string | null } | null;
   user: { id: string; email: string | null; name: string | null };
 }
 
