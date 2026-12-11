@@ -41,6 +41,8 @@ export const RATE_LIMITS = {
    * of the webhook secret.
    */
   webhook: { name: "webhook", limit: 300, windowMs: 60_000 },
+  /** GET /automation/*, per IP: n8n makes one call per user. Also slows guessing of the key. */
+  automation: { name: "automation", limit: 300, windowMs: 60_000 },
   /** GET /recap/slides/*, per user: drawing an image is the most expensive thing the API does. */
   recapSlide: { name: "recap-slide", limit: 40, windowMs: 60_000 },
   /** Creating Afterword posts and comments/replies (one shared bucket), per user, on top of the write limit. */
