@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/api/auth", () => ({ createServiceClient: vi.fn(() => ({})) }));
-vi.mock("@/lib/api/services/reports", () => ({
+vi.mock("../../../lib/api/auth", () => ({ createServiceClient: vi.fn(() => ({})) }));
+vi.mock("../../../lib/api/services/reports", () => ({
   listReports: vi.fn(async () => ({
     reports: [
       { kind: "bug", message: "The app crashes on launch.", platform: "ios", appVersion: "1.2.3", status: "open", createdAt: "2026-01-15T09:00:00.000Z" },

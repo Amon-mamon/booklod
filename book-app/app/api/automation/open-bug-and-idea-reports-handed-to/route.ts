@@ -5,9 +5,9 @@
 // No terminal? Use the password generator in a password manager and make one with 64 letters and numbers.
 // Where to put it: your app's hosting settings (environment variables), and the same key in your workflow.
 import { createHash, timingSafeEqual } from "node:crypto";
-import { createServiceClient } from "@/lib/api/auth";
-import { handler } from "@/lib/api/http";
-import { listReports } from "@/lib/api/services/reports";
+import { createServiceClient } from "../../../../lib/api/auth";
+import { handler } from "../../../../lib/api/http";
+import { listReports } from "../../../../lib/api/services/reports";
 
 export const GET = handler(async (request: Request) => {
   const automationSecret = process.env.AUTOMATION_SECRET ?? "";
