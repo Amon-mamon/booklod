@@ -21,7 +21,8 @@ AUTOMATION_SECRET=
 
 # --- Build time: NEXT_PUBLIC_* are baked into the code by `next build`. ---
 # Not Worker secrets. They come from the shell or .env.local when you run
-# `npm run deploy:dev` (setting them as Worker secrets has no effect).
+# `npm run deploy:dev` / `deploy:production`, or from the Worker's Build
+# variables when Workers Builds deploys from git (Worker secrets have no effect).
 # NEXT_PUBLIC_SUPABASE_URL=
 # NEXT_PUBLIC_SUPABASE_ANON_KEY=
 # NEXT_PUBLIC_SITE_URL=          e.g. https://booklod-dev.<account>.workers.dev

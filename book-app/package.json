@@ -10,8 +10,9 @@
     "cf:build": "opennextjs-cloudflare build && node scripts/cf-strip-env.mjs && node scripts/cf-verify-env.mjs",
     "preview": "npm run cf:build && opennextjs-cloudflare preview --env dev",
     "deploy:dev": "npm run cf:build && opennextjs-cloudflare deploy --env dev",
-    "deploy": "echo 'Use npm run deploy:dev (other deploy paths can ship .env.local secrets)' && exit 1",
-    "upload": "echo 'Use npm run deploy:dev (other deploy paths can ship .env.local secrets)' && exit 1",
+    "deploy:production": "npm run cf:build && opennextjs-cloudflare deploy --env production",
+    "deploy": "echo 'Use npm run deploy:dev or deploy:production (other deploy paths can ship .env.local secrets)' && exit 1",
+    "upload": "echo 'Use npm run deploy:dev or deploy:production (other deploy paths can ship .env.local secrets)' && exit 1",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "lint": "eslint",
     "test": "vitest run"
