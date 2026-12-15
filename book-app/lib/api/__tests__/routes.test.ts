@@ -39,6 +39,12 @@ const state = vi.hoisted(() => ({
   plans: [] as Record<string, unknown>[],
   rpcCalls: [] as { name: string; args: unknown }[],
   rateLimitResult: { data: 0, error: null } as { data: number | null; error: unknown },
+  /** In-memory Storage: "bucket/path" keys. */
+  objects: new Set<string>(),
+  removed: [] as string[],
+  events: [] as string[],
+  /** Set: another device changes photoUrl to this right before the next profile merge. */
+  photoChangedMeanwhile: null as string | null,
 }));
 
 vi.mock("@supabase/supabase-js", () => ({
@@ -53,8 +59,35 @@ vi.mock("@supabase/supabase-js", () => ({
           state.knownUsers.includes(id)
             ? { data: { user: { id } }, error: null }
             : { data: { user: null }, error: { message: "User not found" } },
-        deleteUser: async () => ({ error: null }),
+        deleteUser: async (id: string) => {
+          state.events.push(`deleteUser:${id}`);
+          return { error: null };
+        },
       },
+    },
+    storage: {
+      from: (bucket: string) => ({
+        upload: async (path: string) => {
+          state.objects.add(`${bucket}/${path}`);
+          return { data: { path }, error: null };
+        },
+        remove: async (paths: string[]) => {
+          for (const path of paths) {
+            state.objects.delete(`${bucket}/${path}`);
+            state.removed.push(`${bucket}/${path}`);
+          }
+          state.events.push(`remove:${bucket}`);
+          return { data: [], error: null };
+        },
+        list: async (prefix: string, options: { limit: number; offset: number }) => ({
+          data: [...state.objects]
+            .filter((key) => key.startsWith(`${bucket}/${prefix}/`))
+            .sort()
+            .slice(options.offset, options.offset + options.limit)
+            .map((key) => ({ name: key.slice(bucket.length + prefix.length + 2), id: "x", created_at: new Date().toISOString() })),
+          error: null,
+        }),
+      }),
     },
     from: (table: string) => ({
       select: () => ({
@@ -76,6 +109,18 @@ vi.mock("@supabase/supabase-js", () => ({
       if (name === "rate_limit_hit") return state.rateLimitResult;
       if (name === "my_plan" || name === "plan_for_user") return { data: state.plan, error: null };
       if (name === "is_admin") return { data: state.isAdmin, error: null };
+      if (name === "merge_profile_data") {
+        const merge = args as unknown as { p_changes: Record<string, unknown>; p_check_photo: boolean; p_expected_photo: string };
+        if (state.photoChangedMeanwhile !== null) {
+          state.profile = { ...(state.profile as object), photoUrl: state.photoChangedMeanwhile };
+          state.photoChangedMeanwhile = null;
+        }
+        const row = state.profile as Record<string, unknown> | null;
+        if (!row) return { data: false, error: null };
+        if (merge.p_check_photo && String(row.photoUrl ?? "") !== merge.p_expected_photo) return { data: false, error: null };
+        state.profile = { ...row, ...merge.p_changes };
+        return { data: true, error: null };
+      }
       if (name.startsWith("billing_")) return { data: true, error: null };
       if (name === "publish_my_shelf") {
         if (state.plan.readOnly) return { data: null, error: { code: "BKRO1", message: "read-only" } };
@@ -125,6 +170,10 @@ beforeEach(() => {
   vi.unstubAllGlobals();
   state.rpcCalls = [];
   state.rateLimitResult = { data: 0, error: null };
+  state.objects = new Set();
+  state.removed = [];
+  state.events = [];
+  state.photoChangedMeanwhile = null;
   delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   resetRateLimits();
 });
@@ -312,6 +361,9 @@ describe("display names (GET/PATCH /me)", () => {
     app_metadata: { provider: "google" },
   };
   const emailUser = state.user;
+  beforeEach(() => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+  });
   afterEach(() => {
     state.user = emailUser;
   });
@@ -594,5 +646,142 @@ describe("billing routes", () => {
   it("webhook caps the body size", async () => {
     const big = { event: { type: "TEST", app_user_id: USER, pad: "x".repeat(70 * 1024) } };
     expect((await billingWebhook(webhook(big))).status).toBe(413);
+  });
+});
+
+describe("uploaded images (Supabase Storage)", () => {
+  const PNG = `data:image/png;base64,${Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]).toString("base64")}`;
+  const STORAGE = "https://example.supabase.co/storage/v1/object/public";
+  const OWN_URL = /^https:\/\/example\.supabase\.co\/storage\/v1\/object\/public\/(book-covers|profile-photos)\/user-1\/[0-9a-f-]{36}\.png$/;
+  const patch = (body: unknown) => patchMe(req("/api/v1/me", { method: "PATCH", body: JSON.stringify(body) }));
+
+  it("POST /library/books returns and saves the Storage URL, never the data URL; DELETE removes the file", async () => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+    const created = await addBook(req("/api/v1/library/books", { method: "POST", body: JSON.stringify({ book: { title: "Dune", coverUrl: PNG } }) }));
+    expect(created.status).toBe(201);
+    const { book } = await created.json();
+    expect(book.coverUrl).toMatch(OWN_URL);
+    expect(JSON.stringify(state.library)).not.toContain("data:");
+    expect(state.objects.size).toBe(1);
+
+    expect((await deleteBook(req(`/api/v1/library/books/${book.id}`, { method: "DELETE" }), ctx(book.id))).status).toBe(200);
+    expect(state.objects.size).toBe(0);
+  });
+
+  it("PUT /library/books rejects another user's cover URL without touching Storage", async () => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+    state.library = { books: [{ id: "b_1", title: "Kept" }], revision: 1 };
+    const foreign = `${STORAGE}/book-covers/other-user/00000000-0000-4000-8000-000000000001.jpg`;
+    const res = await putBook(
+      req("/api/v1/library/books/b_1", { method: "PUT", body: JSON.stringify({ book: { title: "Kept", coverUrl: foreign } }) }),
+      ctx("b_1"),
+    );
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.message).toMatch(/coverUrl/);
+    expect(state.library.revision).toBe(1);
+    expect(state.removed).toEqual([]);
+  });
+
+  it("PATCH /me uploads a new photo and deletes the previous one after saving", async () => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+    const first = (await (await patch({ photoUrl: PNG })).json()).profile.photoUrl;
+    expect(first).toMatch(OWN_URL);
+    expect((state.profile as { photoUrl: string }).photoUrl).toBe(first);
+
+    const second = (await (await patch({ photoUrl: PNG })).json()).profile.photoUrl;
+    expect(second).not.toBe(first);
+    expect(state.removed).toEqual([first.slice(`${STORAGE}/`.length)]);
+
+    // Sending the current photo back is fine; removing it deletes the file.
+    expect((await patch({ photoUrl: second })).status).toBe(200);
+    expect((await patch({ photoUrl: "" })).status).toBe(200);
+    expect(state.objects.size).toBe(0);
+  });
+
+  it("PATCH /me keeps an old WebP photo sent back unchanged, but refuses a new one", async () => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+    const webp = (extra: number) =>
+      `data:image/webp;base64,${Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WEBPVP8 "), Buffer.alloc(16), Buffer.from([extra])]).toString("base64")}`;
+    state.profile = { name: "reader", photoUrl: webp(1) };
+    const same = await patch({ name: "ana", photoUrl: webp(1) });
+    expect(same.status).toBe(200);
+    expect(state.profile).toMatchObject({ name: "ana", photoUrl: webp(1) });
+    expect(state.objects.size).toBe(0);
+
+    const changed = await patch({ photoUrl: webp(2) });
+    expect(changed.status).toBe(400);
+    expect((state.profile as { photoUrl: string }).photoUrl).toBe(webp(1));
+    expect(state.objects.size).toBe(0);
+  });
+
+  it("PATCH /me rejects someone else's photo URL and an own URL that isn't the current photo", async () => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+    const foreign = await patch({ photoUrl: `${STORAGE}/profile-photos/other-user/00000000-0000-4000-8000-000000000001.jpg` });
+    expect(foreign.status).toBe(400);
+    const cover = await patch({ photoUrl: `${STORAGE}/book-covers/user-1/00000000-0000-4000-8000-000000000001.jpg` });
+    expect(cover.status).toBe(400);
+    const stale = await patch({ photoUrl: `${STORAGE}/profile-photos/user-1/00000000-0000-4000-8000-000000000001.jpg` });
+    expect(stale.status).toBe(409);
+    expect((state.profile as { photoUrl?: string } | null)?.photoUrl || "").toBe("");
+  });
+
+  it("PATCH /me never deletes a photo that isn't the user's own upload", async () => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+    // Written straight into the row (RLS allows it): another user's object.
+    const foreign = `${STORAGE}/profile-photos/other-user/00000000-0000-4000-8000-000000000001.jpg`;
+    state.profile = { name: "reader", photoUrl: foreign };
+    expect((await patch({ photoUrl: "" })).status).toBe(200);
+    expect(state.removed).toEqual([]);
+  });
+
+  it("a name-only PATCH /me never touches Storage and can't bring back a replaced photo", async () => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+    expect((await patch({ name: "ana" })).status).toBe(200);
+    expect(state.events).toEqual([]);
+    // Another request replaced the photo after this one loaded the profile: only "name" is written.
+    const photo = `${STORAGE}/profile-photos/user-1/00000000-0000-4000-8000-000000000009.png`;
+    state.profile = { ...(state.profile as object), photoUrl: photo };
+    expect((await patch({ name: "bea" })).status).toBe(200);
+    expect(state.profile).toMatchObject({ name: "bea", photoUrl: photo });
+  });
+
+  it("PATCH /me saves the canonical URL, not a /../ or backslash variant", async () => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+    const photo = `${STORAGE}/profile-photos/user-1/00000000-0000-4000-8000-000000000009.png`;
+    state.profile = { name: "reader", photoUrl: photo };
+    for (const variant of [
+      "https://EXAMPLE.supabase.co/storage/v1/object/x/../public/profile-photos/user-1/00000000-0000-4000-8000-000000000009.png",
+      "https://example.supabase.co/storage\\v1\\object\\public\\profile-photos\\user-1\\00000000-0000-4000-8000-000000000009.png",
+    ]) {
+      const res = await patch({ photoUrl: variant });
+      expect(res.status).toBe(200);
+      expect((await res.json()).profile.photoUrl).toBe(photo);
+      expect((state.profile as { photoUrl: string }).photoUrl).toBe(photo);
+    }
+    expect(state.removed).toEqual([]);
+  });
+
+  it("PATCH /me with a photo refuses to save when the stored photo changed meanwhile, and removes its upload", async () => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+    state.profile = { name: "reader", photoUrl: "" };
+    state.photoChangedMeanwhile = "https://lh3.googleusercontent.com/a/x";
+    const res = await patch({ photoUrl: PNG });
+    expect(res.status).toBe(409);
+    expect((state.profile as { photoUrl: string }).photoUrl).toBe("https://lh3.googleusercontent.com/a/x");
+    expect(state.objects.size).toBe(0);
+    expect(state.removed).toHaveLength(1);
+  });
+
+  it("DELETE /me deletes the auth user first, then the user's files in both buckets", async () => {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200 })));
+    state.objects = new Set([
+      "book-covers/user-1/00000000-0000-4000-8000-000000000001.jpg",
+      "profile-photos/user-1/00000000-0000-4000-8000-000000000002.jpg",
+      "book-covers/other-user/00000000-0000-4000-8000-000000000003.jpg",
+    ]);
+    expect((await deleteMe(req("/api/v1/me", { method: "DELETE" }))).status).toBe(204);
+    expect([...state.objects]).toEqual(["book-covers/other-user/00000000-0000-4000-8000-000000000003.jpg"]);
+    expect(state.events).toEqual(["deleteUser:user-1", "remove:book-covers", "remove:profile-photos"]);
   });
 });

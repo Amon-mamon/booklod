@@ -23,13 +23,15 @@ The database is built from the files in [`migrations/`](migrations/), **in filen
 | 17 | `20261207000001_rename_to_booklod.sql` | corrects the name to Booklod in plans, store product ids (`booklod_…`), settings and function messages |
 | 18 | `20261207000002_reports.sql` | `reports` table (bug reports, ideas) + `admin_list_reports`, `admin_set_report_status` (service role only) |
 | 19 | `20261209000001_afterword.sql` | **Afterword:** `afterword_posts`, `afterword_comments`, trigger that limits discussions to comment → reply (two levels); service role only |
+| 20 | `20261211000001_post_reports.sql` | reports about Afterword posts (`reports.post_id`) |
+| 21 | `20261215000001_image_storage.sql` | **Image storage:** public `book-covers` / `profile-photos` buckets (no client policies; only the API writes), plus service-role-only `storage_image_refs`, `image_backfill_candidates`, `replace_profile_photo` for the backfill and cleanup routes |
 
 Files 1–7 are what your Supabase project already has. Files 8–15 are the pricing and in-app purchase update. File 16 fixes server table access. File 17 corrects the app name. File 18 adds user reports. File 19 adds Afterword (community posts, comments and replies).
 
 ## Applying them
 
 ### New, empty Supabase project
-Run **all** files, 1 → 19, in order.
+Run **all** files, 1 → 21, in order.
 - **CLI:** `supabase link` to the new project, then `supabase db push`. **Skip the `migration repair` command below**: it would mark files 1–7 as done without creating their tables.
 - **SQL editor:** paste each file in order, starting with `20261101000000_core_tables.sql`. Stop at the first error.
 
@@ -62,7 +64,7 @@ supabase db push           # applies only the new ones, in order
 ```
 
 ### Option B: SQL editor (no CLI)
-Open each new file in order (8 → 19), paste it into **Supabase → SQL Editor**, run it, and check for errors before the next one.
+Open each new file in order (8 → 21), paste it into **Supabase → SQL Editor**, run it, and check for errors before the next one.
 
 ### Try it on a test project first
 Files 8–18 delete the old plans and their subscriptions (test data) and rewrite several functions. Run them on a separate Supabase test project (or `supabase start` locally, which needs Docker) before production.

@@ -65,6 +65,13 @@ describe("parseBook", () => {
     expect(parseBook({ title: "A", coverUrl: "https://covers.openlibrary.org/x.jpg" }, "b").coverUrl).toBeTruthy();
     expect(() => parseBook({ title: "A", coverUrl: "javascript:alert(1)" }, "b")).toThrow(/coverUrl/);
   });
+
+  it("lets WebP data URLs through parsing (the services allow only an unchanged stored one)", () => {
+    expect(parseBook({ title: "A", coverUrl: "data:image/png;base64,AAA" }, "b").coverUrl).toBeTruthy();
+    expect(parseBook({ title: "A", coverUrl: "data:image/webp;base64,AAA" }, "b").coverUrl).toBeTruthy();
+    expect(parseProfilePatch({ photoUrl: "data:image/webp;base64,AAA" }).photoUrl).toBeTruthy();
+    expect(() => parseBook({ title: "A", coverUrl: "data:image/svg+xml;base64,AAA" }, "b")).toThrow(/coverUrl/);
+  });
 });
 
 describe("parseProfilePatch", () => {

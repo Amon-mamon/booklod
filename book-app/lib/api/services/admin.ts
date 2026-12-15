@@ -8,6 +8,7 @@ import type {
 } from "../admin-validation";
 import { ApiError, fromDatabaseError } from "../http";
 import { PLAN_COLUMNS, getSettings, toPlan, type Plan } from "./catalog";
+import { purgeUser } from "./storage";
 
 // Every function here takes the service-role client. RLS does not apply, so
 // every query is scoped explicitly by id. Callers must have passed requireAdmin.
@@ -244,7 +245,11 @@ export async function updateUser(admin: SupabaseClient, actorId: string, userId:
   return getUser(admin, userId);
 }
 
-/** Deletes the auth user; profiles, libraries, shelves and subscriptions cascade. */
+/**
+ * Deletes the auth user (profiles, libraries, shelves and subscriptions
+ * cascade), then the user's uploaded images: the cascade doesn't reach
+ * Storage. Best effort; the sweeper catches leftovers.
+ */
 export async function deleteUser(admin: SupabaseClient, actorId: string, userId: string) {
   if (userId === actorId) throw new ApiError("bad_request", "You can't delete your own account from the admin area.");
   const { error } = await admin.auth.admin.deleteUser(userId);
@@ -253,6 +258,7 @@ export async function deleteUser(admin: SupabaseClient, actorId: string, userId:
     console.error("[api] admin delete user failed", error);
     throw new ApiError("internal_error", "Unable to delete that user.");
   }
+  await purgeUser(admin, userId);
 }
 
 // ---------------------------------------------------------------------------

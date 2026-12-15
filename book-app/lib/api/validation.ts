@@ -12,7 +12,10 @@ export const PLAN_ID_PATTERN = /^[a-z0-9_-]{2,40}$/;
 
 const SHORT_TEXT = 500;
 const LONG_TEXT = 4000;
-// Covers/photos are stored as compressed data URLs (~235KB target).
+// Clients send new covers/photos as compressed data URLs (~235KB target). The
+// API uploads them to Supabase Storage and saves only the public URL
+// (lib/api/services/storage.ts), where Storage URLs are also checked to be
+// the user's own: this file only knows the host.
 const MAX_IMAGE_CHARS = 400 * 1024;
 
 const SHORT_TEXT_FIELDS = [
@@ -101,6 +104,9 @@ export function allowedImageHost(host: string): boolean {
 function optionalImage(input: Record<string, unknown>, key: string): string | undefined {
   const value = optionalString(input, key, MAX_IMAGE_CHARS);
   if (value === undefined || value === "") return value;
+  // WebP passes here only so an old, already stored WebP can be sent back unchanged:
+  // the services refuse any WebP that isn't byte-identical to the stored value, and
+  // the upload re-checks the real bytes (JPEG/PNG only; the recap can't draw WebP).
   if (/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(value)) return value;
   let url: URL | null = null;
   try {
@@ -504,4 +510,25 @@ export function parseAfterwordComment(input: unknown): { body: string; parentId:
 export function parseAfterwordCommentPatch(input: unknown): { body: string } {
   if (!isRecord(input)) bad("Request body must be a JSON object.");
   return { body: requiredText(input, "body", AFTERWORD_COMMENT_MAX, "Your comment") };
+}
+
+// ---------------------------------------------------------------------------
+// Automation: image backfill (POST /automation/migrate-images?after=&limit=)
+// ---------------------------------------------------------------------------
+// Small batches: one library can hold ~100 covers to upload.
+export const IMAGE_BACKFILL_DEFAULT_LIMIT = 2;
+export const IMAGE_BACKFILL_MAX_LIMIT = 20;
+
+export function parseImageBackfillQuery(params: URLSearchParams): { after: string | null; limit: number } {
+  const after = params.get("after");
+  if (after !== null && after !== "" && !isUuid(after)) bad("\"after\" must be a user id.");
+  const rawLimit = params.get("limit");
+  let limit = IMAGE_BACKFILL_DEFAULT_LIMIT;
+  if (rawLimit !== null && rawLimit !== "") {
+    limit = Number(rawLimit);
+    if (!Number.isInteger(limit) || limit < 1 || limit > IMAGE_BACKFILL_MAX_LIMIT) {
+      bad(`"limit" must be a whole number from 1 to ${IMAGE_BACKFILL_MAX_LIMIT}.`);
+    }
+  }
+  return { after: after ? after.toLowerCase() : null, limit };
 }

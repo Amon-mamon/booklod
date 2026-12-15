@@ -4,6 +4,17 @@ import { createServiceClient, isServiceRoleConfigured } from "../auth";
 import { ApiError, fromDatabaseError } from "../http";
 import { DISPLAY_NAME_MAX, displayNameError, type ProfilePatch } from "../validation";
 import { deleteRevenueCatSubscriber } from "./revenuecat";
+import {
+  PHOTO_BUCKET,
+  isDataUrl,
+  onStorageHost,
+  ownStoragePath,
+  publicUrl,
+  purgeUser,
+  removePaths,
+  uploadDataUrl,
+  isWebpDataUrl,
+} from "./storage";
 
 const DEFAULT_NOTIFICATIONS = {
   readingReminders: true,
@@ -159,20 +170,31 @@ async function writeProfile(supabase: SupabaseClient, userId: string, profile: B
   if (error) throw fromDatabaseError(error, "Unable to save your profile.");
 }
 
-async function readStoredProfile(supabase: SupabaseClient, user: User): Promise<BooklodProfile> {
+/** The profile plus the photoUrl exactly as stored in the row ("" when unset), for compare-and-set writes. */
+async function loadStoredProfile(
+  supabase: SupabaseClient,
+  user: User,
+): Promise<{ profile: BooklodProfile; storedPhoto: string }> {
   const { data, error } = await supabase.from("profiles").select("data").eq("id", user.id).maybeSingle();
   if (error) throw fromDatabaseError(error, "Unable to load your profile.");
 
   const fallback = defaultProfile(user);
   if (!data?.data) {
     await writeProfile(supabase, user.id, fallback);
-    return fallback;
+    return { profile: fallback, storedPhoto: fallback.photoUrl || "" };
   }
   // Old rows may still hold a "plan" etc.; those are dropped here and filled in by withPlan.
   const stored = storable(data.data as Partial<BooklodProfile>) as Partial<BooklodProfile>;
   // Rows from before the name screen have no flag: false. Users can write their own
   // row directly (RLS), so only a real boolean true counts.
-  return { ...fallback, ...stored, namePromptDone: stored.namePromptDone === true };
+  return {
+    profile: { ...fallback, ...stored, namePromptDone: stored.namePromptDone === true },
+    storedPhoto: typeof stored.photoUrl === "string" ? stored.photoUrl : "",
+  };
+}
+
+async function readStoredProfile(supabase: SupabaseClient, user: User): Promise<BooklodProfile> {
+  return (await loadStoredProfile(supabase, user)).profile;
 }
 
 /** Loads the profile (creating the default on first use) with the real plan applied. */
@@ -181,31 +203,100 @@ export async function getOrCreateProfile(supabase: SupabaseClient, user: User): 
   return withPlan(profile, plan);
 }
 
+/**
+ * Writes only the changed keys (merge_profile_data, service role), so a
+ * name-only save can't bring back a photo another request just replaced.
+ * A new photo arrives as a data URL and is uploaded to Storage here; only its
+ * canonical public URL is saved. Any other Storage URL must be the user's
+ * current photo. A photo change is a compare-and-set on the stored photoUrl,
+ * and after it commits the previous photo is deleted if it was the user's
+ * own upload. Name-only patches never touch Storage.
+ */
 export async function updateProfile(
   supabase: SupabaseClient,
   user: User,
   patch: ProfilePatch,
 ): Promise<BooklodProfile> {
-  const current = await readStoredProfile(supabase, user);
+  const { profile: current, storedPhoto } = await loadStoredProfile(supabase, user);
   if (Object.keys(patch).length === 0) return withPlan(current, await getMyPlan(supabase));
+  const db = createServiceClient();
 
-  const next: BooklodProfile = {
-    ...current,
-    ...patch,
-    notifications: { ...current.notifications, ...patch.notifications },
-  };
+  let fresh: { url: string; path: string } | null = null;
+  let photo: string | undefined;
+  if (patch.photoUrl !== undefined) {
+    photo = patch.photoUrl;
+    if (isWebpDataUrl(photo) && photo === storedPhoto) {
+      // An old WebP photo sent back unchanged: leave it as it is. A new WebP is refused by the upload.
+      photo = undefined;
+    } else if (isDataUrl(photo)) {
+      fresh = await uploadDataUrl(db, PHOTO_BUCKET, user.id, photo);
+      photo = fresh.url;
+    } else if (photo && onStorageHost(photo)) {
+      const path = ownStoragePath(photo, PHOTO_BUCKET, user.id);
+      if (!path) throw new ApiError("bad_request", "\"photoUrl\" must be your own uploaded photo.");
+      if (path !== ownStoragePath(storedPhoto, PHOTO_BUCKET, user.id)) {
+        throw new ApiError("conflict", "Your photo was changed on another device. Reload and try again.");
+      }
+      photo = publicUrl(PHOTO_BUCKET, path);
+    }
+  }
+
+  const changes: Partial<BooklodProfile> = {};
   if (patch.name !== undefined) {
-    next.avatarInitial = initialOf(patch.name, current.email);
+    changes.name = patch.name;
+    changes.avatarInitial = initialOf(patch.name, current.email);
   }
   // Choosing a name or skipping both answer the one-time name screen. Never reset to false.
-  if (patch.name !== undefined || patch.namePromptDone) next.namePromptDone = true;
-  await writeProfile(supabase, user.id, next);
+  if (patch.name !== undefined || patch.namePromptDone) changes.namePromptDone = true;
+  if (photo !== undefined) changes.photoUrl = photo;
+  if (patch.notifications !== undefined) {
+    changes.notifications = { ...current.notifications, ...patch.notifications };
+  }
+
+  let saved = false;
+  try {
+    const { data, error } = await db.rpc("merge_profile_data", {
+      p_user_id: user.id,
+      p_changes: storable(changes),
+      p_check_photo: photo !== undefined,
+      p_expected_photo: storedPhoto,
+    });
+    if (error) throw fromDatabaseError(error, "Unable to save your profile.");
+    saved = data === true;
+  } catch (error) {
+    if (fresh) await discardPhoto(db, user.id, fresh);
+    throw error;
+  }
+  if (!saved) {
+    if (fresh) await removePaths(db, PHOTO_BUCKET, [fresh.path]);
+    throw new ApiError("conflict", "Your profile was changed on another device. Reload and try again.");
+  }
+
+  const next: BooklodProfile = { ...current, ...changes };
+  const oldPath = ownStoragePath(storedPhoto, PHOTO_BUCKET, user.id);
+  if (oldPath && photo !== undefined && oldPath !== ownStoragePath(photo, PHOTO_BUCKET, user.id)) {
+    await removePaths(db, PHOTO_BUCKET, [oldPath]);
+  }
   return withPlan(next, await getMyPlan(supabase));
 }
 
+/** The write failed, but may still have committed (timeout): only remove the upload if it isn't saved. */
+async function discardPhoto(storage: SupabaseClient, userId: string, fresh: { url: string; path: string }) {
+  try {
+    const { data, error } = await storage.from("profiles").select("photo:data->>photoUrl").eq("id", userId).maybeSingle();
+    if (error) throw error;
+    if ((data as { photo: string | null } | null)?.photo !== fresh.url) {
+      await removePaths(storage, PHOTO_BUCKET, [fresh.path]);
+    }
+  } catch (error) {
+    console.error("[api] photo cleanup skipped", (error as Error)?.message);
+  }
+}
+
 /**
- * Deletes the Supabase auth user (required by the app stores); the foreign
- * keys cascade profiles, libraries, shelves, subscriptions and purchases.
+ * Deletes the Supabase auth user (required by the app stores), then the
+ * user's uploaded images; the foreign keys cascade profiles, libraries,
+ * shelves, subscriptions and purchases.
  * Needs the service role: users can't delete library rows directly (that
  * would bypass Read-Only Mode), so there is no client-scoped fallback.
  */
@@ -213,11 +304,16 @@ export async function deleteAccount(userId: string): Promise<{ authUserDeleted: 
   if (!isServiceRoleConfigured()) {
     throw new ApiError("server_misconfigured", "Account deletion needs SUPABASE_SERVICE_ROLE_KEY set on the server.");
   }
-  const { error } = await createServiceClient().auth.admin.deleteUser(userId);
+  const admin = createServiceClient();
+  const { error } = await admin.auth.admin.deleteUser(userId);
   if (error) {
     console.error("[api] auth user delete failed", error);
     throw new ApiError("internal_error", "Unable to delete your account. Please try again.");
   }
+  // Only once the account is gone (a failed delete keeps the images). The auth
+  // cascade doesn't reach Storage. Best effort: leftovers are removed by the
+  // storage-cleanup sweeper, since no row refers to them any more.
+  await purgeUser(admin, userId);
   // Only after the account is really gone: deleting the RevenueCat customer
   // first and then failing above would make the next sync drop a paid
   // subscription. Best effort; this does NOT cancel the store subscription

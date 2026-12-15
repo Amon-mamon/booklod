@@ -8,7 +8,8 @@ import type {
   AfterwordThread,
 } from "../../../features/shared/types";
 import { ApiError, fromDatabaseError } from "../http";
-import { displayNameError, isUuid, type AfterwordBookInput } from "../validation";
+import { allowedImageHost, displayNameError, isUuid, type AfterwordBookInput } from "../validation";
+import { PHOTO_BUCKET, canonicalOwnUrl, onStorageHost } from "./storage";
 
 // Every query here runs with the service-role client (RLS does not apply), so
 // each write is scoped by user id by hand. See supabase/migrations/20261209000001_afterword.sql.
@@ -53,8 +54,31 @@ function photoVersion(photo: string): string {
   return createHash("sha1").update(photo).digest("hex").slice(0, 12);
 }
 
+/**
+ * An https photo only when it's from an allowed host (Google sign-in) or is
+ * this user's own upload in the photos bucket (canonical URL); else "".
+ * Users can write profiles.data.photoUrl directly (RLS), so this stops a
+ * tracking pixel or someone else's photo showing up as their avatar.
+ */
+function safeHttpsPhoto(userId: string, photo: string): string {
+  let url: URL;
+  try {
+    url = new URL(photo);
+  } catch {
+    return "";
+  }
+  if (url.protocol !== "https:" || url.username || url.password || !allowedImageHost(url.host)) return "";
+  if (onStorageHost(photo)) return canonicalOwnUrl(photo, PHOTO_BUCKET, userId) || "";
+  return photo;
+}
+
+/**
+ * Uploaded photos are public Storage URLs (and Google photos are https), so
+ * they're returned directly. Only rows the image backfill hasn't reached
+ * yet still hold a data URL, served through the avatar route.
+ */
 export function avatarUrl(userId: string, photo: string): string {
-  if (photo.startsWith("https://")) return photo;
+  if (photo.startsWith("https://")) return safeHttpsPhoto(userId, photo);
   if (photo.startsWith("data:image/")) return `/api/v1/afterword/avatars/${userId}?v=${photoVersion(photo)}`;
   return "";
 }
@@ -310,8 +334,9 @@ export async function deleteComment(db: SupabaseClient, userId: string, id: stri
 }
 
 // ---------------------------------------------------------------------------
-// Avatars: profile photos are stored as data URLs, too large to embed in every
-// feed response, so they are served as cacheable images.
+// Avatars: new photos are Storage URLs (avatarUrl returns them directly). Old
+// rows can still hold a data URL, too large to embed in every feed response,
+// so those are served as cacheable images until the backfill converts them.
 // ---------------------------------------------------------------------------
 
 const DATA_URL = /^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=]+)$/i;
@@ -332,7 +357,10 @@ export async function loadAvatar(
   const { data, error } = await db.from("profiles").select("photo:data->>photoUrl").eq("id", userId).maybeSingle();
   if (error) throw fromDatabaseError(error, "Unable to load this photo.");
   const photo = (data as { photo: string | null } | null)?.photo || "";
-  if (photo.startsWith("https://")) return { redirect: photo };
+  if (photo.startsWith("https://")) {
+    const safe = safeHttpsPhoto(userId, photo);
+    return safe ? { redirect: safe } : null;
+  }
   const match = DATA_URL.exec(photo);
   if (!match) return null;
   const contentType = match[1].toLowerCase() === "image/jpg" ? "image/jpeg" : match[1].toLowerCase();

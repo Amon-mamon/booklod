@@ -18,6 +18,8 @@ async function bookId(context: Context) {
 }
 
 export const OPTIONS = options;
+// Saves can upload cover images to Storage (up to 20 per request).
+export const maxDuration = 60;
 
 /** GET /api/v1/library/books/:id */
 export const GET = handler(async (request: Request, context: Context) => {
@@ -33,11 +35,11 @@ export const PUT = handler(async (request: Request, context: Context) => {
   const { user } = await requireUserForWrite(request);
   const body = (await readJson(request)) as { book?: unknown } | null;
   const book = requireEbookSource(parseBook(body?.book, id));
-  const { books, revision } = await mutateLibrary(createServiceClient(), user.id, replaceBookOp(book));
+  const { books, revision } = await mutateLibrary(createServiceClient(), user.id, replaceBookOp(book), [book]);
   return json({ book: findBook(books, id), revision });
 });
 
-/** DELETE /api/v1/library/books/:id */
+/** DELETE /api/v1/library/books/:id — also deletes its uploaded cover unless another book uses it. */
 export const DELETE = handler(async (request: Request, context: Context) => {
   const id = await bookId(context);
   const { user } = await requireUserForWrite(request);
