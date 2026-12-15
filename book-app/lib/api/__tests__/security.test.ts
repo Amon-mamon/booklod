@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   parseAdminUserCreate,
   parseAdminUserPatch,
@@ -8,7 +8,7 @@ import {
   parseUserListQuery,
 } from "../admin-validation";
 import { ApiError, readJson } from "../http";
-import { RATE_LIMITS, rateLimit, resetRateLimits } from "../rate-limit";
+import { clientIp, RATE_LIMITS, rateLimit, resetRateLimits } from "../rate-limit";
 import { isValidWebhookAuth } from "../services/billing";
 import { generateBookId, parseBook, parseProfilePatch, parseRevenueCatWebhook } from "../validation";
 
@@ -73,6 +73,34 @@ describe("rateLimit", () => {
 
   it("has a limit on the Open Library proxy", () => {
     expect(RATE_LIMITS.lookup.limit).toBeGreaterThan(0);
+  });
+});
+
+describe("clientIp and rate limits per platform", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const request = (headers: Record<string, string>) => new Request("http://localhost/api/v1/plans", { headers });
+  const spoofed = { "x-real-ip": "1.1.1.1", "x-forwarded-for": "2.2.2.2, 3.3.3.3" };
+
+  it("on Cloudflare uses only cf-connecting-ip and ignores a spoofed X-Real-IP / X-Forwarded-For", () => {
+    vi.stubEnv("HOSTING", "cloudflare");
+    expect(clientIp(request({ ...spoofed, "cf-connecting-ip": "9.9.9.9" }))).toBe("9.9.9.9");
+    expect(clientIp(request(spoofed))).toBe("unknown");
+  });
+
+  it("on Vercel never trusts cf-connecting-ip, which any client can send", () => {
+    vi.stubEnv("HOSTING", "");
+    expect(clientIp(request({ "cf-connecting-ip": "9.9.9.9" }))).toBe("unknown");
+    expect(clientIp(request({ "cf-connecting-ip": "9.9.9.9", "x-real-ip": "1.1.1.1" }))).toBe("1.1.1.1");
+    expect(clientIp(request({ "cf-connecting-ip": "9.9.9.9", "x-forwarded-for": "2.2.2.2, 3.3.3.3" }))).toBe("3.3.3.3");
+  });
+
+  it("fails closed on Cloudflare without the service key, instead of an in-memory limit", async () => {
+    resetRateLimits();
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    vi.stubEnv("HOSTING", "cloudflare");
+    await expect(rateLimit(RATE_LIMITS.public, "1.1.1.1")).rejects.toMatchObject({ code: "server_misconfigured" });
+    vi.stubEnv("HOSTING", "");
+    await expect(rateLimit(RATE_LIMITS.public, "1.1.1.1")).resolves.toBeUndefined();
   });
 });
 

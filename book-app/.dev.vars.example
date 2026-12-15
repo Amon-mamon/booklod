@@ -1,0 +1,29 @@
+# Copy to .dev.vars (never commit it) for `npm run preview` (local Worker).
+# For the deployed Worker set each one as a secret instead:
+#   npx wrangler secret put <NAME> --env dev
+# Names are the same in every environment; only the values differ.
+
+# --- Runtime: read by the server on each request (Worker secrets) ---
+# Supabase service-role key. Bypasses RLS. Never NEXT_PUBLIC_.
+SUPABASE_SERVICE_ROLE_KEY=
+# RevenueCat secret REST API key (sk_...).
+REVENUECAT_SECRET_API_KEY=
+# Exact Authorization header value configured on the RevenueCat webhook.
+REVENUECAT_WEBHOOK_AUTH=
+# Comma-separated user UUIDs whose sandbox purchases are recorded. Empty = none.
+BILLING_SANDBOX_USER_IDS=
+# Bearer token for /api/v1/automation/* and /api/automation/*.
+AUTOMATION_SECRET=
+
+# --- Plain Worker vars: set in wrangler.jsonc "vars" (every env block), not here ---
+# HOSTING=cloudflare        (Cloudflare behaviour: client IP, fail-closed rate limit)
+# API_CORS_ORIGIN=          (empty = "*"; one origin to lock CORS)
+
+# --- Build time: NEXT_PUBLIC_* are baked into the code by `next build`. ---
+# Not Worker secrets. They come from the shell or .env.local when you run
+# `npm run deploy:dev` (setting them as Worker secrets has no effect).
+# NEXT_PUBLIC_SUPABASE_URL=
+# NEXT_PUBLIC_SUPABASE_ANON_KEY=
+# NEXT_PUBLIC_SITE_URL=          e.g. https://booklod-dev.<account>.workers.dev
+# NEXT_PUBLIC_APP_STORE_URL=
+# NEXT_PUBLIC_PLAY_STORE_URL=

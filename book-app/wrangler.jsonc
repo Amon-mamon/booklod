@@ -1,0 +1,58 @@
+// =============================================================================
+// Deploy only with `npm run deploy:dev`. Other paths (bare `wrangler deploy`,
+// `opennextjs-cloudflare build && deploy`, the README commands) can ship the
+// secrets from .env.local inside the Worker code. Workers Builds: the build
+// command must be `npm run cf:build` (it strips and then verifies the env).
+// Don't run `npx @opennextjs/cloudflare migrate`: it overwrites these scripts.
+// =============================================================================
+// Cloudflare Workers config for the web app + API (OpenNext adapter).
+// The top level is the dev Worker on purpose, so a command without --env can
+// never touch production. "vars" are NOT inherited by environments: repeat
+// them in every block.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "booklod-dev",
+  // Set by the OpenNext build; don't change.
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": [
+    // Node.js APIs (node:crypto, Buffer, ...). Required by OpenNext.
+    "nodejs_compat",
+    // fetch() may only reach public addresses (recommended by OpenNext).
+    "global_fetch_strictly_public"
+  ],
+  "assets": {
+    // Set by the OpenNext build; don't change.
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "observability": { "enabled": true },
+  "workers_dev": true,
+  // No per-version preview URLs: they would be extra public copies of the app.
+  "preview_urls": false,
+  // Plain (non-secret) settings. HOSTING=cloudflare switches the server to
+  // Cloudflare behaviour (client IP from cf-connecting-ip, rate limiting fails
+  // closed without the service key, one recap slide at a time).
+  // API_CORS_ORIGIN: empty means "*" (lib/api/http.ts); set one origin to lock CORS.
+  "vars": { "HOSTING": "cloudflare", "API_CORS_ORIGIN": "" },
+  // No R2/KV incremental cache, Images binding or self-reference service yet
+  // (see open-next.config.ts). Server secrets are Worker secrets:
+  // npx wrangler secret put <NAME> --env dev (list in .dev.vars.example).
+  "env": {
+    "dev": {
+      "name": "booklod-dev",
+      "workers_dev": true,
+      "preview_urls": false,
+      "vars": { "HOSTING": "cloudflare", "API_CORS_ORIGIN": "" }
+    },
+    // Not deployed yet. A custom domain is REQUIRED before the first production
+    // deploy: add it under "routes" (e.g. { "pattern": "booklod.com", "custom_domain": true }).
+    // workers_dev is off, so without a route the Worker has no address at all.
+    "production": {
+      "name": "booklod",
+      "workers_dev": false,
+      "preview_urls": false,
+      "vars": { "HOSTING": "cloudflare", "API_CORS_ORIGIN": "" }
+    }
+  }
+}

@@ -1,11 +1,13 @@
+import { onCloudflare } from "./hosting";
 import { ApiError } from "./http";
 import { createServiceClient, isServiceRoleConfigured } from "./service-client";
 
 /**
  * Fixed-window rate limiter. Counts live in Supabase (public.rate_limit_hit) so
- * every Vercel instance shares them. The in-memory count is the fallback when
- * the service key is unset or the database call fails, so a database problem
- * doesn't lock everyone out.
+ * every server instance shares them. The in-memory count is the fallback when
+ * the database call fails, so a database problem doesn't lock everyone out, and
+ * (Vercel/local only) when the service key is unset. On Cloudflare a missing
+ * service key is a configuration error (server_misconfigured).
  */
 interface Window {
   count: number;
@@ -68,11 +70,18 @@ function sweep(now: number) {
 }
 
 /**
- * Best-effort client IP. x-real-ip is set by the hosting proxy (e.g. Vercel);
- * otherwise use the LAST x-forwarded-for hop, which was added by our proxy.
- * The first hop is client-controlled and would let anyone dodge the limit.
+ * Best-effort client IP, chosen by platform so a client can't pick its own.
+ * - Cloudflare Workers: only cf-connecting-ip, which Cloudflare's edge always
+ *   overwrites. X-Real-IP / X-Forwarded-For reach the Worker as the client sent them.
+ * - Vercel: x-real-ip is set by Vercel's proxy; otherwise the LAST
+ *   x-forwarded-for hop (added by our proxy; the first hop is client-controlled).
+ *   cf-connecting-ip is never trusted there: any client can send it.
  */
 export function clientIp(request: Request): string {
+  if (onCloudflare()) {
+    const ip = request.headers.get("cf-connecting-ip");
+    return ip ? ip.trim().slice(0, 64) : "unknown";
+  }
   const realIp = request.headers.get("x-real-ip");
   if (realIp) return realIp.trim().slice(0, 64);
   const forwarded = request.headers.get("x-forwarded-for");
@@ -90,6 +99,11 @@ function tooMany(seconds: number): ApiError {
 
 /** Throws a 429 ApiError once `subject` passes the rule's limit for this window. */
 export async function rateLimit(rule: RateLimitRule, subject: string, now = Date.now()): Promise<void> {
+  // A Worker's memory is per isolate and short-lived, so an in-memory count there
+  // limits next to nothing: without the shared database count, refuse instead.
+  if (onCloudflare() && !isServiceRoleConfigured()) {
+    throw new ApiError("server_misconfigured", "Rate limiting needs SUPABASE_SERVICE_ROLE_KEY set on the server.");
+  }
   if (isServiceRoleConfigured()) {
     const { data, error } = await createServiceClient().rpc("rate_limit_hit", {
       p_key: `${rule.name}:${subject}`,

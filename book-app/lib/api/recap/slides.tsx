@@ -171,8 +171,9 @@ export function bookGrid(count: number) {
 
 function Book({ book, cover, width, height }: { book: RecapBook; cover: Cover | null; width: number; height: number }) {
   if (cover) {
+    // The original file at its own size, scaled to fit the box (it is no longer resized beforehand).
     const scale = Math.min(width / cover.width, height / cover.height);
-    return <img src={cover.src} width={Math.round(cover.width * scale)} height={Math.round(cover.height * scale)} style={{ borderRadius: 10, boxShadow: "0 8px 18px rgba(24,42,58,0.22)" }} />;
+    return <img src={cover.src} width={Math.round(cover.width * scale)} height={Math.round(cover.height * scale)} style={{ borderRadius: 10, boxShadow: "0 8px 18px rgba(24,42,58,0.22)", backgroundColor: "#FFFFFF", objectFit: "contain" }} />;
   }
   // No cover saved: a plain card with the title, not an invented cover.
   const cardWidth = Math.min(width, Math.round(height * 0.66));

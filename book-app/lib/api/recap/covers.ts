@@ -1,18 +1,22 @@
-import sharp from "sharp";
+import { imageSize, imageType } from "../images";
 import { allowedImageHost } from "../validation";
 
 export interface Cover {
+  /** The original JPEG/PNG as a data URL. */
   src: string;
+  /** Pixel size read from the file's header; the slide scales it to fit its box. */
   width: number;
   height: number;
 }
 
-const MAX_BYTES = 3 * 1024 * 1024;
+// Same as the upload cap. Open Library's large covers are well under it.
+const MAX_BYTES = 1024 * 1024;
 const TIMEOUT_MS = 5000;
 const MAX_REDIRECTS = 4;
 
 // Open Library answers with a redirect to archive.org. Every hop is checked, so a
-// stored URL can't make the server call anything else.
+// stored URL can't make the server call anything else. Uploaded covers live in
+// this project's Supabase Storage, which allowedImageHost already accepts.
 function allowedUrl(value: string, base?: string): URL | null {
   try {
     const url = new URL(value, base);
@@ -56,18 +60,6 @@ async function download(coverUrl: string, deadline: AbortSignal): Promise<Buffer
   return null;
 }
 
-// Checked before decoding, so sharp never opens SVG, PDF or other formats.
-function isPhoto(data: Buffer): boolean {
-  return (
-    data.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) ||
-    data.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47])) ||
-    (data.toString("latin1", 0, 4) === "RIFF" && data.toString("latin1", 8, 12) === "WEBP")
-  );
-}
-
-// A tiny file can unpack to gigabytes. sharp refuses anything above this before unpacking it.
-const MAX_PIXELS = 16_000_000;
-
 interface Box {
   width: number;
   height: number;
@@ -76,41 +68,61 @@ interface Box {
 /** The original file: an uploaded cover, or one downloaded from an allowed host. */
 async function readCover(coverUrl: string, box: Box, signal: AbortSignal): Promise<Buffer | null> {
   const inline = /^data:image\/[a-z]+;base64,(.+)$/i.exec(coverUrl);
-  if (inline) return Buffer.from(inline[1], "base64");
+  if (inline) {
+    const data = Buffer.from(inline[1], "base64");
+    return data.length <= MAX_BYTES ? data : null;
+  }
   // Open Library's medium size is 180 px wide: enough for small covers, and much quicker.
   const url = box.width <= 180 ? coverUrl.replace(/^(https:\/\/covers\.openlibrary\.org\/.+)-L\.jpg$/, "$1-M.jpg") : coverUrl;
   return download(url, signal);
 }
 
-/** Always re-encoded: the slide renderer never gets the original bytes. */
-async function fitCover(data: Buffer, box: Box): Promise<Cover | null> {
-  if (!isPhoto(data)) return null;
-  const image = sharp(data, { limitInputPixels: MAX_PIXELS });
-  const original = await image.metadata();
+// The slide renderer decodes every cover at full size (there's no resizing step
+// any more), so a tiny file that unpacks to a huge image is refused here, from
+// its header, before it reaches the renderer. The per-cover cap fits an uploaded
+// portrait cover (web: <= 1000 px long side; mobile: 1000 px wide, so ~1000x1500)
+// and Open Library's large covers (~0.4 MP). The total keeps a whole slide inside
+// a Worker's 128 MB; covers past it get a title card. A 16-bit PNG unpacks to
+// twice the memory, so it counts double.
+const MAX_PIXELS = 1_600_000;
+const MAX_TOTAL_PIXELS = 4_000_000;
+const MAX_TOTAL_BYTES = 8 * 1024 * 1024;
+
+interface Budget {
+  pixels: number;
+  bytes: number;
+}
+
+/** The cover as the renderer gets it, or null to draw a title card instead. */
+export function toCover(data: Buffer, budget: Budget = { pixels: 0, bytes: 0 }): Cover | null {
+  // JPEG and PNG only: never SVG, PDF or other formats, and not WebP, which the renderer can't draw.
+  const type = imageType(data);
+  if (!type || type.ext === "webp") return null;
+  const size = imageSize(data);
   // Open Library sends a 1x1 image when it has no cover.
-  if ((original.width ?? 0) < 10 || (original.height ?? 0) < 10) return null;
-  const { data: jpeg, info } = await image
-    .autoOrient()
-    .resize({ ...box, fit: "inside" })
-    .flatten({ background: "#FFFFFF" })
-    .jpeg({ quality: 90 })
-    .toBuffer({ resolveWithObject: true });
-  return { src: `data:image/jpeg;base64,${jpeg.toString("base64")}`, width: info.width, height: info.height };
+  if (!size || size.width < 10 || size.height < 10) return null;
+  // Baseline, extended and progressive JPEG only: the renderer can't decode lossless or arithmetic-coded ones.
+  if (size.frame !== undefined && size.frame > 0xc2) return null;
+  const pixels = size.width * size.height * (size.bitDepth === 16 ? 2 : 1);
+  if (pixels > MAX_PIXELS) return null;
+  if (budget.pixels + pixels > MAX_TOTAL_PIXELS || budget.bytes + data.length > MAX_TOTAL_BYTES) return null;
+  budget.pixels += pixels;
+  budget.bytes += data.length;
+  return { src: `data:${type.contentType};base64,${data.toString("base64")}`, width: size.width, height: size.height };
 }
 
 const DOWNLOADS_AT_ONCE = 10;
 const ALL_COVERS_MS = 12_000;
 
 /**
- * The user's own covers, scaled to fit the box. null when a book has none, or when it
+ * The user's own covers with their sizes. null when a book has none, or when it
  * can't be loaded in time, so a slow cover host never holds up the whole slide.
  */
 export async function loadCovers(urls: string[], box: Box): Promise<Array<Cover | null>> {
   const covers: Array<Cover | null> = urls.map(() => null);
   const deadline = AbortSignal.timeout(ALL_COVERS_MS);
+  const budget: Budget = { pixels: 0, bytes: 0 };
   let next = 0;
-  // Unpacking needs far more memory than downloading, so that happens one by one.
-  let unpacking: Promise<unknown> = Promise.resolve();
   await Promise.all(
     Array.from({ length: Math.min(DOWNLOADS_AT_ONCE, urls.length) }, async () => {
       while (next < urls.length && !deadline.aborted) {
@@ -118,10 +130,7 @@ export async function loadCovers(urls: string[], box: Box): Promise<Array<Cover 
         if (!urls[i]) continue;
         try {
           const data = await readCover(urls[i], box, deadline);
-          if (!data) continue;
-          const turn = unpacking.then(() => fitCover(data, box));
-          unpacking = turn.catch(() => undefined);
-          covers[i] = await turn;
+          if (data) covers[i] = toCover(data, budget);
         } catch {
           // This book gets a plain title card.
         }

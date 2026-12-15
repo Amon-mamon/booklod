@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 
 /**
  * Public address of the website, used in link previews, the sitemap and canonical links.
- * Set NEXT_PUBLIC_SITE_URL (e.g. https://booklod.com) once there is a domain. On Vercel it
- * falls back to the project's production address.
+ * Host-neutral: set NEXT_PUBLIC_SITE_URL (e.g. https://booklod.com, or the workers.dev
+ * address on Cloudflare) when building. It is baked in at build time, so it is a build
+ * variable, not a Worker secret. On Vercel it falls back to the project's production address.
  */
 export const SITE_URL = (() => {
   const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;

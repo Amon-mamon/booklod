@@ -47,8 +47,6 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Dev only: let phones on the home Wi-Fi load the dev server's scripts.
   allowedDevOrigins: ["192.168.*.*"],
-  // Read from disk when drawing recap slides (lib/api/recap/render.ts).
-  outputFileTracingIncludes: { "/api/v1/recap/slides/[index]": ["./assets/fonts/*.ttf"] },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },

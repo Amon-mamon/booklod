@@ -1,49 +1,55 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { ImageResponse } from "next/og";
+import { onCloudflare } from "../hosting";
 import { ApiError } from "../http";
 import type { Recap } from "../services/recap";
 import { loadCovers } from "./covers";
+import { bold, medium, semiBold } from "./fonts.generated";
 import { bookGrid, HEIGHT, slideElement, WIDTH } from "./slides";
 
-const FONTS = [
-  { file: "Poppins-Medium.ttf", weight: 500 },
-  { file: "Poppins-SemiBold.ttf", weight: 600 },
-  { file: "Poppins-Bold.ttf", weight: 700 },
-] as const;
+type Font = { name: string; data: ArrayBuffer; weight: 500 | 600 | 700; style: "normal" };
 
-let fonts: Promise<Array<{ name: string; data: Buffer; weight: 500 | 600 | 700; style: "normal" }>> | undefined;
+let fonts: Font[] | undefined;
 
-// Read once per server instance. next.config.ts makes sure the files are deployed.
-function loadFonts() {
-  fonts ??= Promise.all(
-    FONTS.map(async ({ file, weight }) => ({
-      name: "Poppins",
-      data: await readFile(path.join(process.cwd(), "assets/fonts", file)),
-      weight,
-      style: "normal" as const,
-    })),
-  ).catch((error: unknown) => {
-    fonts = undefined;
-    throw error;
-  });
+// Embedded in the code (scripts/embed-fonts.mjs) rather than read from disk, so this
+// works on Cloudflare Workers too. Decoded once per server instance.
+function loadFonts(): Font[] {
+  const decode = (base64: string) => {
+    const bytes = Buffer.from(base64, "base64");
+    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  };
+  fonts ??= [
+    { name: "Poppins", data: decode(medium), weight: 500, style: "normal" },
+    { name: "Poppins", data: decode(semiBold), weight: 600, style: "normal" },
+    { name: "Poppins", data: decode(bold), weight: 700, style: "normal" },
+  ];
   return fonts;
 }
 
 async function draw(recap: Recap, index: number): Promise<ArrayBuffer> {
   const grid = bookGrid(recap.finished.length);
   const urls = index === 4 ? recap.finished.slice(0, grid.shown).map((b) => b.coverUrl) : [];
-  const [fontData, covers] = await Promise.all([loadFonts(), loadCovers(urls, grid.cover)]);
-  return new ImageResponse(slideElement(recap, index, covers), { width: WIDTH, height: HEIGHT, fonts: fontData }).arrayBuffer();
+  const covers = await loadCovers(urls, grid.cover);
+  const image = (shown: typeof covers) =>
+    new ImageResponse(slideElement(recap, index, shown), { width: WIDTH, height: HEIGHT, fonts: loadFonts() }).arrayBuffer();
+  if (!covers.some(Boolean)) return image(covers);
+  try {
+    return await image(covers);
+  } catch (error) {
+    // Covers reach the renderer as the original files (only their headers are checked),
+    // so one that can't be decoded must not break the slide: draw title cards instead.
+    console.error("[api] recap slide with covers failed, drawing without them", (error as Error)?.message);
+    return image(covers.map(() => null));
+  }
 }
 
-// Drawing needs a lot of memory, so each server instance does two at a time and the rest wait.
-const MAX_DRAWING = 2;
+// Drawing needs a lot of memory, so each server instance does two at a time and the
+// rest wait. A Worker isolate has 128 MB, so there it is one at a time.
+const maxDrawing = () => (onCloudflare() ? 1 : 2);
 let drawing = 0;
 const waiting: Array<() => void> = [];
 
 async function drawInTurn(recap: Recap, index: number): Promise<ArrayBuffer> {
-  if (drawing >= MAX_DRAWING) await new Promise<void>((resolve) => waiting.push(resolve));
+  if (drawing >= maxDrawing()) await new Promise<void>((resolve) => waiting.push(resolve));
   else drawing += 1;
   try {
     return await draw(recap, index);

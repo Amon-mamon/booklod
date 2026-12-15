@@ -42,3 +42,9 @@ yarn-error.log*
 next-env.d.ts
 *.md
 !supabase/README.md
+
+# cloudflare (OpenNext build output, wrangler state, local Worker secrets)
+/.open-next/
+/.wrangler/
+.dev.vars*
+!.dev.vars.example
