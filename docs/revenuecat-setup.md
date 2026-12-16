@@ -4,6 +4,25 @@ Step-by-step setup for Booklod's real purchases. The code side is described in [
 
 Follow the parts in order. Store screens change often, so if a menu name below differs slightly, look for the closest match.
 
+## Status: Google Play internal testing (16 Dec 2026)
+
+Backend: `booklod-dev.vercel.app` (Vercel, dev Supabase). App: EAS profile `internal`, versionCode 3, on the Play **internal testing** track (Philippines only).
+
+Done and verified:
+- Play Console: app, payments profile (personal), internal test with testers, license testing.
+- Products **Active**, Philippines only: `booklod_premium_yearly` (base plan `yearly`, ₱149, auto-renewing, 1 year), `booklod_slots_15` (₱49), `booklod_slots_50` (₱99). Slot packs: purchase option `buy`, multi-quantity **off**.
+- RevenueCat: app `booklod (Android)` (`com.booklod.app`), service account `revenuecat@booklod-dev.iam.gserviceaccount.com` → **Valid credentials** (all 3 checks). Products imported (slots as Consumable), entitlement `premium` → `booklod_premium_yearly:yearly` only, offering `default` (current) with Annual package.
+- Vercel (Preview, branch `dev`): `REVENUECAT_SECRET_API_KEY`, `REVENUECAT_WEBHOOK_AUTH`, `BILLING_SANDBOX_USER_IDS`. Webhook `booklod-dev` → `/api/v1/billing/webhook`, test event **200**.
+- EAS `preview` env: `EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY` (matches RevenueCat), `EXPO_PUBLIC_PLAY_STORE_URL`.
+- Google sign-in on the Play build works. It needed an Android OAuth client with the SHA-1 Play **actually** signs with: `FF:7F:EC:63:FF:1E:A2:DA:71:D9:F3:85:77:EB:F6:E4:4F:30:6E:11`. Play Console's "In use" key (`E7:1D:B3:…`) is **not** the one on the APKs. Read it from Play Console → Latest releases and bundles → version → Downloads → **Signed, universal APK**.
+
+**Open issue (to fix next):** the mobile **Premium** screen shows "There was a credentials issue. Check the underlying error for more details." (RevenueCat `INVALID_CREDENTIALS`) when loading products. Key, package name, products, entitlement, offering and service-account check are all correct. Most likely cause: Google is still activating the service account (can take up to 36 h after the Play Console invite). Next steps:
+1. Force stop Booklod → Premium → **Retry**.
+2. If it persists: get the underlying error from the device log (`adb logcat`, filter `Purchases`/`RevenueCat`/`BillingClient`). The Debian `adb` (34.0.5-debian) can't pair wirelessly with this Samsung (`protocol fault`) and USB debugging wasn't exposed (check Auto Blocker). Use Google's official platform-tools instead.
+3. Then test a purchase with "Test card, always approves" and check Profile shows Premium · 100 books on phone and web.
+
+The web `/app/premium` shows "Payment coming soon" on purpose (no web checkout). Set `NEXT_PUBLIC_PLAY_STORE_URL` in Vercel + redeploy to show a Play link instead.
+
 ---
 
 ## 0. How it fits together
@@ -181,7 +200,17 @@ The secret key goes **only** in the server environment (Vercel project settings 
 
 ## 5. Our own config
 
-### Server (`book-app`, Vercel → Settings → Environment Variables, and `.env.local` for dev)
+### Server (`book-app`)
+**Vercel (current host).** Project **booklod-dev** → **Settings → Environment Variables** → add each line below for the **Preview** environment (the `dev` branch), then **redeploy**. Production values go in the prod project when you launch. Webhook URL for dev: `https://booklod-dev.vercel.app/api/v1/billing/webhook`.
+
+**Cloudflare Worker (planned move).** The first three are **Worker secrets**, one per command (it asks for the value, so it never lands in your shell history):
+```bash
+cd book-app
+npx wrangler secret put REVENUECAT_SECRET_API_KEY --env dev
+npx wrangler secret put REVENUECAT_WEBHOOK_AUTH --env dev
+npx wrangler secret put BILLING_SANDBOX_USER_IDS --env dev
+```
+The `NEXT_PUBLIC_*` store URLs are build-time values: put them in `.env.local` (local deploy) or the Worker's **Build variables** (git deploy). For local `npm run preview`, use `.dev.vars` (see `.dev.vars.example`).
 ```
 REVENUECAT_SECRET_API_KEY=sk_...
 REVENUECAT_WEBHOOK_AUTH=<random secret from 4.4>
@@ -198,7 +227,11 @@ EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY=goog_...
 EXPO_PUBLIC_APP_STORE_URL=...
 EXPO_PUBLIC_PLAY_STORE_URL=...
 ```
-For EAS builds, also add these as **EAS environment variables** (`eas env:create`), because `.env.local` isn't uploaded.
+For EAS builds, also add these as **EAS environment variables** (`eas env:create`), because `.env.local` isn't uploaded. The `internal` build profile (Play internal testing against the dev backend, `booklod-dev.vercel.app`) reads the **preview** environment:
+```bash
+eas env:create --environment preview --name EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY --value goog_... --visibility plaintext
+eas env:create --environment preview --name EXPO_PUBLIC_PLAY_STORE_URL --value https://play.google.com/store/apps/details?id=com.booklod.app --visibility plaintext
+```
 
 ### Supabase
 **Authentication → URL Configuration → Redirect URLs**: add `booklod://auth/callback`. Remove `bookload://auth/callback` if it's there (an earlier typo).
@@ -219,6 +252,12 @@ npx expo install expo-dev-client
 # development builds (install on a real device)
 eas build --profile development --platform ios
 eas build --profile development --platform android
+
+# Play internal testing, against the dev backend (preview env vars)
+eas build --profile internal --platform android     # .aab
+# The FIRST .aab must be uploaded by hand in Play Console (Testing → Internal testing → Create release).
+# After that:
+eas submit --profile internal --platform android --latest
 
 # store builds
 eas build --profile production --platform ios       # then: eas submit -p ios
@@ -282,6 +321,8 @@ When something looks wrong, check the **RevenueCat dashboard → Customers →**
 
 | Problem | Likely cause |
 |---|---|
+| Play build: Google sign-in opens the browser instead of the account picker | The Android OAuth client's SHA-1 isn't the key Play signs with. Read it from the **Signed, universal APK** (see Status above), not from the "In use" key on the App signing page. |
+| Paywall: "There was a credentials issue" | RevenueCat can't use the Google service account yet: permissions still activating (up to 36 h), wrong JSON, or missing Play Console permissions. Check RevenueCat → Apps → booklod (Android) → Check credentials. |
 | Paywall shows no products / "Purchases aren't available" | Expo Go or missing `EXPO_PUBLIC_REVENUECAT_*` keys; Apple Paid Apps agreement not Active; product ids don't match exactly; Android build not uploaded to a track or not installed from Play; products not Active. |
 | RevenueCat says Google credentials invalid | Service account permissions still propagating (up to 36h), or APIs not enabled in Google Cloud. |
 | Purchase succeeded but app still says Free | `/billing/sync` failed: check `REVENUECAT_SECRET_API_KEY` on the server and server logs. Check the product is attached to the `premium` entitlement. Check the app logged in to RevenueCat with the Supabase user id (dashboard → Customers). |
